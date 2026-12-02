@@ -29,6 +29,11 @@ local defaults = {
     confirmGold = 0,
     notifyUpdate = true,
     debug = false,
+    countBank = false,
+    checkBags = true,
+    statsSort = "spent",
+    stats = {},
+    hintCheaper = true,
     errors = {},
     minimapAngle = 215,
     profiles = {},
@@ -58,7 +63,10 @@ local function Coins(copper)
 end
 
 local function CountItem(id)
-    if CountFn then return CountFn(id) or 0 end
+    if CountFn then
+        local bank = ns.DB and ns.DB.countBank and true or false
+        return CountFn(id, bank, false, bank) or 0
+    end
     return 0
 end
 

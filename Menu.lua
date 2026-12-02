@@ -8,7 +8,7 @@ local NewFrame = ns.NewFrame
 local SetSelected = ns.SetSelected
 
 local pages, tabs = {}, {}
-local PAGE_W = 512
+local PAGE_W = 552
 
 local function ShowTab(key)
     for k, page in pairs(pages) do
@@ -18,6 +18,7 @@ local function ShowTab(key)
     ns.menu.currentTab = key
     if key == "items" and ns.RefreshItems then ns.RefreshItems() end
     if key == "prices" and ns.RefreshPrices then ns.RefreshPrices() end
+    if key == "stats" and ns.RefreshStats then ns.RefreshStats() end
     if key == "profiles" and ns.RefreshProfiles then ns.RefreshProfiles() end
     if key == "settings" and ns.RefreshSettings then ns.RefreshSettings() end
 end
@@ -26,7 +27,7 @@ end
 local function BuildMenu()
     if ns.menu then return end
     ns.menu = NewFrame(UIParent, "QuickStackMenu")
-    ns.menu:SetSize(560, 540)
+    ns.menu:SetSize(600, 620)
     ns.menu:SetPoint("CENTER")
     ns.menu:SetFrameStrata("DIALOG")
     ns.menu:SetMovable(true)
@@ -64,13 +65,16 @@ local function BuildMenu()
     local tabDefs = {
         { key = "items", label = L.ITEMS },
         { key = "prices", label = L.PRICES },
+        { key = "stats", label = L.STATS },
         { key = "profiles", label = L.PROFILES },
         { key = "settings", label = L.SETTINGS },
         { key = "bug", label = L.BUGREPORT },
     }
     for i, def in ipairs(tabDefs) do
-        local t = NewButton(ns.menu, def.label, 98, 24)
-        t:SetPoint("TOPLEFT", 24 + (i - 1) * 102, -56)
+        local t = NewButton(ns.menu, def.label, 88, 24)
+        t:SetNormalFontObject("GameFontNormalSmall")
+        t:SetHighlightFontObject("GameFontHighlightSmall")
+        t:SetPoint("TOPLEFT", 24 + (i - 1) * 92, -56)
         t:SetScript("OnClick", function() ShowTab(def.key) end)
         tabs[def.key] = t
 
@@ -83,6 +87,7 @@ local function BuildMenu()
 
     ns.BuildItemsPage(pages.items)
     ns.BuildPricesPage(pages.prices)
+    ns.BuildStatsPage(pages.stats)
     ns.BuildProfilesPage(pages.profiles)
     ns.BuildSettingsPage(pages.settings)
     ns.BuildBugPage(pages.bug)

@@ -1,6 +1,7 @@
 -- QuickStack - Price tracking, price table and tooltip prices
 local ADDON, ns = ...
 local Age = ns.Age
+local BuyAll = ns.BuyAll
 local Coins = ns.Coins
 local LogError = ns.LogError
 local DIALOG_BACKDROP = ns.DIALOG_BACKDROP
@@ -9,9 +10,11 @@ local Items = ns.Items
 local L = ns.L
 local MAX_VENDORS_PER_ITEM = ns.MAX_VENDORS_PER_ITEM
 local Need = ns.Need
+local NewButton = ns.NewButton
 local NewFrame = ns.NewFrame
 local NewIcon = ns.NewIcon
 local NewText = ns.NewText
+local Print = ns.Print
 local QUESTION = ns.QUESTION
 
 ----------------------------------------------------------------------
@@ -19,6 +22,7 @@ local QUESTION = ns.QUESTION
 ----------------------------------------------------------------------
 local currentVendor
 local currentItems = {} -- itemID -> price per single item at the open vendor
+local currentIndex = {} -- itemID -> merchant slot of the open vendor
 
 local function GetVendorInfo()
     local name = UnitName("npc") or UnitName("target") or "?"
@@ -52,6 +56,7 @@ local function ScanMerchant()
     local vendor = GetVendorInfo()
     currentVendor = vendor
     wipe(currentItems)
+    wipe(currentIndex)
     for i = 1, (GetMerchantNumItems() or 0) do
         local name, price, bundle, _, hasExtendedCost = GetItemData(i)
         local link = GetMerchantItemLink(i)
@@ -59,6 +64,7 @@ local function ScanMerchant()
         if id and name and price and price > 0 and not hasExtendedCost then
             local unit = price / ((bundle and bundle > 0) and bundle or 1)
             currentItems[id] = unit
+            currentIndex[id] = i
             RecordPrice(id, vendor, unit, name)
         end
     end
@@ -106,6 +112,9 @@ local function BuildPanel()
     title:SetPoint("TOPLEFT", 22, -20)
     title:SetText(L.PANEL_TITLE)
     panel.title = title
+    panel.buyAll = NewButton(panel, L.BUY_ALL, 120, 22)
+    panel.buyAll:SetPoint("BOTTOMRIGHT", -22, 18)
+    panel.buyAll:SetScript("OnClick", function() BuyAll() end)
 end
 
 local function GetPanelRow(i)
@@ -154,12 +163,16 @@ ns.RefreshPanel = function()
     end
     if not panel then BuildPanel() end
     local shown = math.min(#list, MAX_PANEL_ROWS)
+    local anyNeed = false
     for i = 1, shown do
         local it = list[i]
         local row = GetPanelRow(i)
         row.icon:SetTexture(it.e.icon or QUESTION)
         row.name:SetText(it.e.name or ("Item " .. it.id))
-        if it.need > 0 then
+        if it.e.maxPrice and it.unit > it.e.maxPrice then
+            row.price:SetText("|cffff6060" .. L.OVER_LIMIT .. "|r")
+        elseif it.need > 0 then
+            anyNeed = true
             row.price:SetText(string.format("x%d  %s", it.need, Coins(it.unit * it.need)))
         else
             row.price:SetText("|cff40ff40" .. L.OK .. "|r")
@@ -168,8 +181,35 @@ ns.RefreshPanel = function()
         row:Show()
     end
     for i = shown + 1, #panelRows do panelRows[i]:Hide() end
-    panel:SetHeight(44 + shown * PANEL_ROW_H + 16)
+    panel:SetHeight(44 + shown * PANEL_ROW_H + 16 + (anyNeed and 30 or 0))
+    if anyNeed then panel.buyAll:Show() else panel.buyAll:Hide() end
     panel:Show()
+end
+
+-- One chat line when a listed item is clearly cheaper at another vendor you know
+local function CheaperHint()
+    if not (ns.DB and ns.DB.hintCheaper and currentVendor) then return end
+    local found = {}
+    for id, e in pairs(Items()) do
+        local unit = currentItems[id]
+        if unit and Need(e, id) > 0 then
+            local best = BestElsewhere(id, currentVendor.key)
+            if best then
+                local diff = (unit - best.p) / best.p * 100
+                if diff >= 15 then
+                    found[#found + 1] = { name = e.name or ("Item " .. id), pct = math.floor(diff + 0.5), where = Where(best) }
+                end
+            end
+        end
+    end
+    if #found == 0 then return end
+    table.sort(found, function(a, b) return a.pct > b.pct end)
+    local parts = {}
+    for i = 1, math.min(3, #found) do
+        local f = found[i]
+        parts[#parts + 1] = string.format("%s (+%d%%, %s)", f.name, f.pct, f.where)
+    end
+    Print(string.format(L.CHEAPER_HINT, table.concat(parts, "; ")))
 end
 
 -- Price lines in item tooltips ---------------------------------------
@@ -215,12 +255,18 @@ local function HookTooltips()
     end
 end
 
+local function GetCurrentVendor() return currentVendor end
+
 local function OnMerchantClosed()
     currentVendor = nil
     wipe(currentItems)
+    wipe(currentIndex)
     if panel then panel:Hide() end
 end
 
 ns.HookTooltips = HookTooltips
 ns.OnMerchantClosed = OnMerchantClosed
 ns.ScanMerchant = ScanMerchant
+ns.currentIndex = currentIndex
+ns.CheaperHint = CheaperHint
+ns.GetCurrentVendor = GetCurrentVendor

@@ -1,5 +1,10 @@
 -- QuickStack - Events and slash command
 local ADDON, ns = ...
+local CheaperHint = ns.CheaperHint
+local InitStats = ns.InitStats
+local StatsBaseline = ns.StatsBaseline
+local StatsReconcile = ns.StatsReconcile
+local StatsSchedule = ns.StatsSchedule
 local InstallErrorCapture = ns.InstallErrorCapture
 local BroadcastVersion = ns.BroadcastVersion
 local CompareVersions = ns.CompareVersions
@@ -49,6 +54,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         end
         if not ns.DB.profiles.Default then ns.DB.profiles.Default = { items = {} } end
         if not MODIFIERS[ns.DB.modifier] then ns.DB.modifier = "alt" end
+        InitStats()
         HookTooltips()
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
             C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
@@ -70,7 +76,9 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         ns.atMerchant = true
         HookButtons()
         ScanMerchant()
+        StatsBaseline()
         ns.RefreshPanel()
+        CheaperHint()
         if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "prices" then ns.RefreshPrices() end
     elseif event == "MERCHANT_UPDATE" then
         if ns.atMerchant then
@@ -78,6 +86,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
             ns.RefreshPanel()
         end
     elseif event == "MERCHANT_CLOSED" then
+        StatsReconcile(true)
         ns.atMerchant = false
         OnMerchantClosed()
         if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "prices" then ns.RefreshPrices() end
@@ -93,7 +102,10 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     elseif event == "BAG_UPDATE_DELAYED" then
         if not ns.DB then return end
         if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "items" and ns.RefreshItems then ns.RefreshItems() end
-        if ns.atMerchant then ns.RefreshPanel() end
+        if ns.atMerchant then
+            ns.RefreshPanel()
+            StatsSchedule()
+        end
     end
 end)
 
