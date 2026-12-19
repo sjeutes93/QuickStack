@@ -31,13 +31,13 @@ local function GetVendorInfo()
     if guid and strsplit then npcID = select(6, strsplit("-", guid)) end
     local zone = (GetZoneText and GetZoneText()) or ""
     local key = (npcID and npcID ~= "") and npcID or (name .. "@" .. zone)
-    return { key = key, name = name, zone = zone }
+    return { pos = ns.Location(), key = key, name = name, zone = zone }
 end
 
 local function RecordPrice(id, vendor, unitPrice, itemName)
     local t = ns.DB.prices[id]
     if not t then t = {}; ns.DB.prices[id] = t end
-    t[vendor.key] = { p = unitPrice, v = vendor.name, z = vendor.zone, t = time(), n = itemName }
+    t[vendor.key] = { pos = vendor.pos, p = unitPrice, v = vendor.name, z = vendor.zone, t = vendor.seen, n = itemName }
     local count = 0
     for _ in pairs(t) do count = count + 1 end
     while count > MAX_VENDORS_PER_ITEM do
@@ -51,9 +51,21 @@ local function RecordPrice(id, vendor, unitPrice, itemName)
     end
 end
 
+function ns.CleanPrices()
+    local cutoff = time() - 180 * 86400
+    for id, offers in pairs(ns.DB.prices) do
+        for key, offer in pairs(offers) do
+            if (offer.t or 0) < cutoff then offers[key] = nil end
+        end
+        if not next(offers) then ns.DB.prices[id] = nil end
+    end
+end
+
 local function ScanMerchant()
     if not ns.atMerchant or not ns.DB then return end
-    local vendor = GetVendorInfo()
+    local vendor = currentVendor or GetVendorInfo()
+    if not vendor.pos and currentVendor then vendor.pos = ns.Location() end
+    vendor.seen = vendor.seen or time()
     currentVendor = vendor
     wipe(currentItems)
     wipe(currentIndex)
@@ -65,7 +77,10 @@ local function ScanMerchant()
             local unit = price / ((bundle and bundle > 0) and bundle or 1)
             currentItems[id] = unit
             currentIndex[id] = i
-            RecordPrice(id, vendor, unit, name)
+            local old = ns.DB.prices[id] and ns.DB.prices[id][vendor.key]
+            if not old or old.p ~= unit or old.t ~= vendor.seen or old.pos ~= vendor.pos then
+                RecordPrice(id, vendor, unit, name)
+            end
         end
     end
 end
@@ -73,13 +88,14 @@ end
 local function BestElsewhere(id, hereKey)
     local best
     for key, e in pairs(ns.DB.prices[id] or {}) do
-        if key ~= hereKey and (not best or e.p < best.p) then best = e end
+        if key ~= hereKey and ns.IsRecentPrice(e) and (not best or e.p < best.p) then best = e end
     end
     return best
 end
 
 local function Where(e)
-    return (e.z and e.z ~= "") and e.z or e.v or "?"
+    local name = e.v or "?"
+    return e.z and e.z ~= "" and (name .. " (" .. e.z .. ")") or name
 end
 
 local function CompareText(id, unit, hereKey, need)
@@ -112,6 +128,11 @@ local function BuildPanel()
     title:SetPoint("TOPLEFT", 22, -20)
     title:SetText(L.PANEL_TITLE)
     panel.title = title
+    panel.tip = NewButton(panel, "", PANEL_W-40, 42)
+    panel.tip:SetPoint("BOTTOMLEFT", 20, 46)
+    panel.tip:SetScript("OnClick",function() ns.ShoppingCommand("way") end)
+    panel.total = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    panel.total:SetPoint("BOTTOMLEFT", 22, 23)
     panel.buyAll = NewButton(panel, L.BUY_ALL, 120, 22)
     panel.buyAll:SetPoint("BOTTOMRIGHT", -22, 18)
     panel.buyAll:SetScript("OnClick", function() BuyAll() end)
@@ -142,46 +163,50 @@ local function GetPanelRow(i)
     return row
 end
 
+local currentTip
 ns.RefreshPanel = function()
-    if not ns.DB then return end
-    if not (ns.atMerchant and ns.DB.showPanel and MerchantFrame) then
+    if not ns.DB or not ns.atMerchant then return end
+    local tip = ns.RouteTip(currentVendor, currentItems)
+    currentTip = tip
+    if not (ns.DB.showPanel and MerchantFrame) then
         if panel then panel:Hide() end
         return
     end
-    local list = {}
-    for id, e in pairs(Items()) do
-        local unit = currentItems[id]
-        if unit then
-            local need = Need(e, id)
-            list[#list + 1] = { id = id, e = e, unit = unit, need = need }
-        end
-    end
-    table.sort(list, function(a, b) return (a.e.name or "") < (b.e.name or "") end)
-    if #list == 0 then
+    local order, total, _, ids, byId = ns.BuildOrder()
+    if #ids == 0 then
         if panel then panel:Hide() end
         return
     end
     if not panel then BuildPanel() end
-    local shown = math.min(#list, MAX_PANEL_ROWS)
-    local anyNeed = false
+    local items = Items()
+    local shown = math.min(#ids, MAX_PANEL_ROWS)
+    local anyNeed = #order > 0
+    panel.total:SetText(anyNeed and (L.TOTAL .. " " .. Coins(total)) or "")
     for i = 1, shown do
-        local it = list[i]
+        local id = ids[i]
+        local entry, unit, plan = items[id], currentItems[id], byId[id]
         local row = GetPanelRow(i)
-        row.icon:SetTexture(it.e.icon or QUESTION)
-        row.name:SetText(it.e.name or ("Item " .. it.id))
-        if it.e.maxPrice and it.unit > it.e.maxPrice then
+        row.icon:SetTexture(entry.icon or QUESTION)
+        row.name:SetText(entry.name or ("Item " .. id))
+        if entry.maxPrice and unit > entry.maxPrice then
             row.price:SetText("|cffff6060" .. L.OVER_LIMIT .. "|r")
-        elseif it.need > 0 then
-            anyNeed = true
-            row.price:SetText(string.format("x%d  %s", it.need, Coins(it.unit * it.need)))
+        elseif plan then
+            row.price:SetText(string.format("x%d  %s", plan.amount, Coins(plan.cost)))
+        elseif Need(entry, id) > 0 then
+            row.price:SetText("|cffffaa00—|r")
         else
             row.price:SetText("|cff40ff40" .. L.OK .. "|r")
         end
-        row.info:SetText(CompareText(it.id, it.unit, currentVendor and currentVendor.key, it.need))
+        row.info:SetText(CompareText(id, unit, currentVendor and currentVendor.key, plan and plan.amount or 0))
         row:Show()
     end
     for i = shown + 1, #panelRows do panelRows[i]:Hide() end
-    panel:SetHeight(44 + shown * PANEL_ROW_H + 16 + (anyNeed and 30 or 0))
+    if tip then
+        panel.tip:SetPoint("BOTTOMLEFT", 20, anyNeed and 46 or 16)
+        panel.tip:SetText((tip:gsub(" • ","\n",1)))
+        panel.tip:Show()
+    else panel.tip:Hide() end
+    panel:SetHeight((tip and 46 or 0) + 44 + shown * PANEL_ROW_H + 16 + (anyNeed and 30 or 0))
     if anyNeed then panel.buyAll:Show() else panel.buyAll:Hide() end
     panel:Show()
 end
@@ -189,6 +214,14 @@ end
 -- One chat line when a listed item is clearly cheaper at another vendor you know
 local function CheaperHint()
     if not (ns.DB and ns.DB.hintCheaper and currentVendor) then return end
+    local tip = currentTip
+    if tip then
+        Print(tip)
+        if RaidNotice_AddMessage and RaidWarningFrame then
+            RaidNotice_AddMessage(RaidWarningFrame,tip,{r=1,g=.82,b=0})
+        end
+        return
+    end
     local found = {}
     for id, e in pairs(Items()) do
         local unit = currentItems[id]
@@ -258,7 +291,7 @@ end
 local function GetCurrentVendor() return currentVendor end
 
 local function OnMerchantClosed()
-    currentVendor = nil
+    currentVendor, currentTip = nil, nil
     wipe(currentItems)
     wipe(currentIndex)
     if panel then panel:Hide() end

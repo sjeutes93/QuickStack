@@ -1,8 +1,8 @@
 ## Interface: 16001, 120000, 110107, 50500, 40402, 11508, 11507, 11506
 ## Title: QuickStack
 ## Title-deDE: QuickStack
-## Notes: Alt + Left-click at a vendor buys a full stack instantly.
-## Notes-deDE: Alt + Linksklick beim Haendler kauft sofort einen vollen Stack.
+## Notes: Alt + Left-click to buy a set amount or restock to a target.
+## Notes-deDE: Alt + Linksklick kauft die gewählte Menge oder füllt bis zur Zielmenge auf.
 ## Author: sjeutes93
 ## X-Website: https://github.com/sjeutes93/QuickStack
 ## Version: @project-version@
@@ -18,6 +18,7 @@ Locales\ruRU.lua
 Core.lua
 UI.lua
 Buying.lua
+Shopping.lua
 Prices.lua
 Stats.lua
 Launcher.lua

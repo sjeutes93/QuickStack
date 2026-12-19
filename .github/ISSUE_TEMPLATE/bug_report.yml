@@ -1,0 +1,29 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping to improve QuickStack!
+        The easiest way: open the **Bug Report** tab in the QuickStack menu, describe the problem, click **Create report** and paste the result below.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report from the Bug Report tab
+      description: Contains your versions, recent QuickStack errors and a short log.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened and what did you expect?
+      description: Which vendor, which item, what did you click?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      description: For example Retail 11.x or WoW Forever

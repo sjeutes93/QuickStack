@@ -1,3 +1,20 @@
+## 1.12.0
+- Queue one stack at a time. Verify item and money changes before tracking purchases. Stop on timeout, partial delivery or changed offers. Skip non-coin offers.
+- Show a budget-aware total. Allow space in partial stacks and matching specialty bags.
+- Search by name or ID, sort by need, filter by category, and scale the menu from 70% to 120%.
+- Show missing supplies at the minimap and add recipe ingredients from the profession window.
+- Prefer nearer vendors for equal savings where map data is available. Ignore quotes older than 90 days and remove quotes older than 180 days on load.
+- Reduce repeat scans and debug logging. Validate version messages. Update all five translations.
+
+## 1.11.1
+- Recheck pending purchases before confirmation and cancel on vendor changes.
+- Keep price limits in copied profiles and restore English fallback for missing translations.
+
+## 1.11.0
+- Compare needed items shared by vendors. Best saving of at least 10% and 1 silver, quotes up to 90 days old. Click the tip or use /qs way for TomTom, map or coordinates.
+- Open a profession. Retail /qs recipe 20 12345 uses recipe ID 12345 for 20 crafts. Append 1 to choose the first reagent in each multi-choice slot. Classic with legacy trade skill API /qs recipe 20 uses the selected recipe.
+- Required materials become restock targets in the active profile. Higher targets remain. Fixed amounts switch to target mode. No automatic purchase.
+
 ## 1.9.0
 - New: "Statistics" tab. It shows what you bought with QuickStack (quantity, total, average price) and at which vendors and zones, what you sold to vendors, and the balance. Sorting by spending or name, and a reset button that asks for a second click
 - Sales to vendors are detected from the change in your bags and your gold while a vendor window is open. Auction house sales are not included

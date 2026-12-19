@@ -6,7 +6,25 @@ local defaults = ns.defaults
 ----------------------------------------------------------------------
 -- Minimap button (draggable along the minimap edge; round and square minimaps)
 ----------------------------------------------------------------------
-local mmButton
+local mmButton, broker, badge
+local function SupplyTooltip(tt)
+    for id, entry in pairs(ns.Items()) do
+        if entry.mode == "target" then
+            local need, have = ns.Need(entry, id)
+            if need > 0 then tt:AddDoubleLine(entry.name, have .. "/" .. entry.amount, 1, .8, .3, 1, .5, .2) end
+        end
+    end
+end
+
+function ns.UpdateSupply()
+    if not ns.DB then return end
+    local low = false
+    for id, entry in pairs(ns.Items()) do
+        if entry.mode == "target" and ns.Need(entry, id) > 0 then low = true; break end
+    end
+    if badge then badge:SetText(low and "|cffff6600!|r" or "") end
+    if broker then broker.icon = low and "Interface\\Icons\\INV_Misc_Bag_10" or "Interface\\Icons\\INV_Misc_Coin_01" end
+end
 local atan2 = math.atan2 or math.atan
 local SHAPES = {
     ["ROUND"] = { true, true, true, true },
@@ -113,10 +131,13 @@ local function CreateMinimapButton()
         GameTooltip:AddLine("QuickStack", 1, 0.82, 0)
         GameTooltip:AddLine(L.MM_LEFT, 1, 1, 1)
         GameTooltip:AddLine(L.MM_DRAG, 0.7, 0.7, 0.7)
+        SupplyTooltip(GameTooltip)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+    badge = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    badge:SetPoint("TOPRIGHT", 0, 0)
     mmButton = b
     UpdateMinimapPosition()
     UpdateMinimapVisibility()
@@ -138,6 +159,7 @@ local function SetupLauncher()
         OnClick = function() ns.ToggleMenu() end,
         OnTooltipShow = function(tt)
             tt:AddLine("QuickStack", 1, 0.82, 0)
+            SupplyTooltip(tt)
             tt:AddLine(L.MM_LEFT, 1, 1, 1)
             tt:AddLine(L.MM_DRAG, 0.7, 0.7, 0.7)
         end,
@@ -150,6 +172,7 @@ local function SetupLauncher()
     ns.DB.minimap = ns.DB.minimap or {}
     ns.DB.minimap.minimapPos = ns.DB.minimap.minimapPos or ns.DB.minimapAngle
     ns.DB.minimap.hide = not ns.DB.showMinimap
+    broker = obj
     ldbIcon = icon
     if not icon:IsRegistered(ADDON) then icon:Register(ADDON, obj, ns.DB.minimap) end
     UpdateMinimapVisibility()

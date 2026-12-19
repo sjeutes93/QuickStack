@@ -11,7 +11,7 @@ local PREFIX = "QuickStack"     -- addon message prefix for version checks
 -- Localization: texts live in Locales/*.lua (English is the fallback)
 ns.locales.esMX = ns.locales.esMX or ns.locales.esES
 local lang = ns.locales[GetLocale and GetLocale() or "enUS"]
-local en = ns.en
+local en = ns.locales.enUS
 local L = setmetatable({}, { __index = function(_, k) return (lang and lang[k]) or en[k] or k end })
 
 ----------------------------------------------------------------------
@@ -57,9 +57,18 @@ local function Print(msg)
 end
 
 local function Coins(copper)
-    copper = math.max(1, math.floor((copper or 0) + 0.5))
+    copper = math.max(0, math.floor((copper or 0) + 0.5))
     if CoinString then return CoinString(copper) end
     return copper .. "c"
+end
+
+function ns.BagCount(id)
+    return CountFn and CountFn(id, false, false, false) or 0
+end
+
+function ns.LastBag()
+    local reagent = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+    return math.max(NUM_BAG_SLOTS or 4, reagent or 0)
 end
 
 local function CountItem(id)
@@ -116,13 +125,17 @@ local function SortedProfileNames()
 end
 
 local function RefreshAll()
-    if ns.RefreshItems and ns.menu then ns.RefreshItems() end
-    if ns.RefreshPrices and ns.menu then ns.RefreshPrices() end
-    if ns.RefreshProfiles and ns.menu then ns.RefreshProfiles() end
+    if ns.UpdateSupply then ns.UpdateSupply() end
+    if ns.menu and ns.menu:IsShown() then
+        local tab = ns.menu.currentTab
+        if tab == "items" then ns.RefreshItems()
+        elseif tab == "prices" then ns.RefreshPrices()
+        elseif tab == "profiles" then ns.RefreshProfiles() end
+    end
     if ns.RefreshPanel then ns.RefreshPanel() end
 end
 
-local function AddItem(id, link, amount, mode)
+local function AddItem(id, link, amount, mode, defer)
     local items = Items()
     if items[id] then return items[id], false end
     local entry = {
@@ -130,6 +143,8 @@ local function AddItem(id, link, amount, mode)
         amount = amount or MAX_SLIDER, mode = mode or "click",
     }
     items[id] = entry
+    if defer then return entry, true end
+    if ns.UpdateSupply then ns.UpdateSupply() end
     if ns.RefreshItems and ns.menu and ns.menu:IsShown() then ns.RefreshItems() end
     if ns.RefreshPanel and ns.atMerchant then ns.RefreshPanel() end
     return entry, true
@@ -150,14 +165,13 @@ local debugLog = {} -- last lines, kept in memory only and added to bug reports
 local MAX_LOG = 40
 
 local function Debug(...)
+    if not (ns.DB and ns.DB.debug) then return end
     local parts = {}
     for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
     local line = table.concat(parts, " ")
     debugLog[#debugLog + 1] = date("%H:%M:%S", time()) .. " " .. line
     while #debugLog > MAX_LOG do table.remove(debugLog, 1) end
-    if ns.DB and ns.DB.debug then
-        print("|cff888888QuickStack debug:|r " .. line)
-    end
+    print("|cff888888QuickStack debug:|r " .. line)
 end
 
 -- stores an error text (the last 10 are kept) so it can go into a bug report

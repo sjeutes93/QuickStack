@@ -17,25 +17,78 @@ local function GetItemData(index)
     if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
         local info = C_MerchantFrame.GetItemInfo(index)
         if not info then return end
-        return info.name, info.price, info.stackCount, info.numAvailable, info.hasExtendedCost
+        return info.name, info.price, info.stackCount, info.numAvailable, info.hasExtendedCost, info.isPurchasable
     end
-    local name, _, price, quantity, numAvailable, _, extendedCost = GetMerchantItemInfo(index)
-    return name, price, quantity, numAvailable, extendedCost
+    local name, _, price, quantity, numAvailable, purchasable, extendedCost = GetMerchantItemInfo(index)
+    return name, price, quantity, numAvailable, extendedCost, purchasable
 end
 
--- buys in chunks of at most one stack per purchase
-local function DoBuy(plan)
-    local amount = plan.amount
-    local maxStack = math.max(1, plan.maxStack or 1)
-    while amount > 0 do
-        local q = math.min(amount, maxStack)
-        BuyMerchantItem(plan.index, q)
-        amount = amount - q
-    end
-    if ns.RecordPurchase then ns.RecordPurchase(plan) end
+-- One request in flight. Only matching bag and money changes confirm it.
+local queue, waiting, pending
+local function StopQueue()
+    waiting, queue = nil, nil
+    Print(L.STOPPED)
 end
 
-local pending
+local function Advance()
+    local plan = queue.plans[queue.index]
+    if not plan then
+        local summary = queue.summary
+        queue = nil
+        if summary then Print(summary) end
+        return
+    end
+    local name, price, bundle, stock, extended, purchasable = GetItemData(plan.index)
+    local link = GetMerchantItemLink(plan.index)
+    local amount = math.min(plan.amount, plan.maxStack)
+    local cost = amount * plan.price / plan.bundle
+    local entry = Items()[plan.id]
+    if not ns.atMerchant or not name or purchasable == false or extended or price ~= plan.price
+        or (bundle or 1) ~= plan.bundle or not link or tonumber(link:match("item:(%d+)")) ~= plan.id
+        or GetMoney() < cost or (stock and stock >= 0 and stock * plan.bundle < amount)
+        or (entry and (Need(entry, plan.id) < amount or (entry.maxPrice and price > entry.maxPrice * plan.bundle)))
+        or (plan.listed and entry ~= plan.listed) then return StopQueue() end
+    local request = { id = plan.id, name = name, amount = amount, cost = cost,
+        before = ns.BagCount(plan.id), money = GetMoney() }
+    waiting = request
+    local ok = pcall(BuyMerchantItem, plan.index, amount)
+    if not ok then return StopQueue() end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(4, function() if waiting == request then StopQueue() end end)
+    end
+end
+
+function ns.CheckPurchase(closing)
+    local r = waiting
+    if not r then return end
+    local gained = ns.BagCount(r.id) - r.before
+    local spent = r.money - GetMoney()
+    if gained <= 0 or spent <= 0 then return end
+    if gained > r.amount or spent * r.amount ~= r.cost * gained then return StopQueue() end
+    waiting = nil
+    local plan = queue.plans[queue.index]
+    local partial = gained < r.amount
+    r.amount, r.cost = gained, spent
+    ns.RecordPurchase(r)
+    if partial then return StopQueue() end
+    plan.amount = plan.amount - gained
+    if plan.amount == 0 then queue.index = queue.index + 1 end
+    if not closing then Advance() end
+end
+
+local function Start(order)
+    if queue then return end
+    queue = { plans = order.batch or { order }, index = 1, summary = order.summary }
+    Advance()
+end
+
+local ValidatePurchase
+
+function ns.CancelPurchase()
+    pending, queue, waiting = nil, nil, nil
+    if StaticPopup_Hide then StaticPopup_Hide("QUICKSTACK_CONFIRM") end
+end
+
 if StaticPopupDialogs then
     StaticPopupDialogs["QUICKSTACK_CONFIRM"] = {
         text = "%s",
@@ -43,12 +96,12 @@ if StaticPopupDialogs then
         button2 = NO,
         OnAccept = function()
             if pending and ns.atMerchant then
-                if pending.batch then
-                    for _, plan in ipairs(pending.batch) do DoBuy(plan) end
-                    if pending.summary then Print(pending.summary) end
-                else
-                    DoBuy(pending)
+                if not ValidatePurchase(pending) then
+                    pending = nil
+                    Print(L.PURCHASE_CHANGED)
+                    return
                 end
+                Start(pending)
             end
             pending = nil
         end,
@@ -57,45 +110,50 @@ if StaticPopupDialogs then
     }
 end
 
--- Free slots in all bags. Specialty and reagent bags are included, so a warning only
--- appears when a purchase cannot fit at all.
-local GetFreeSlots = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
-local function FreeBagSlots()
-    if not GetFreeSlots then return nil end
-    local last = NUM_BAG_SLOTS or 4
-    if Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag then
-        last = math.max(last, Enum.BagIndex.ReagentBag)
-    end
-    local total = 0
-    for bag = 0, last do total = total + (GetFreeSlots(bag) or 0) end
-    return total
-end
-
+local FreeSlots = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
+local ItemFamily = (C_Item and C_Item.GetItemFamily) or GetItemFamily
+local band = (bit or bit32 or {}).band
 local function NewBagBudget()
-    if not ns.DB.checkBags then return nil end
-    local free = FreeBagSlots()
-    return free and { free = free } or nil
+    if not ns.DB.checkBags or not FreeSlots then return end
+    local bags = { free = 0, special = {} }
+    for i = 0, ns.LastBag() do
+        local free, family = FreeSlots(i)
+        if free and free > 0 then
+            if not family or family == 0 then
+                bags.free = bags.free + free
+            else
+                bags.special[family] = (bags.special[family] or 0) + free
+            end
+        end
+    end
+    return bags
 end
 
 -- Works out what to buy for one vendor slot. Returns a plan table, or nil plus a reason
 -- ("have", "gold", "price", "bags"). "quiet" suppresses chat messages (used by "Buy all").
-local function Plan(index, moneyLeft, quiet, autoAdd, bags)
-    local name, price, bundleSize, numAvailable, hasExtendedCost = GetItemData(index)
+local function Plan(index, moneyLeft, quiet, autoAdd, bags, expectedID)
+    local name, price, bundleSize, numAvailable, hasExtendedCost, purchasable = GetItemData(index)
     if not name then return end
+    if hasExtendedCost or not price or price <= 0 then
+        if not quiet then Print(L.GOLD_ONLY) end
+        return
+    end
 
+    if purchasable == false then return end
     local link = GetMerchantItemLink(index)
     local id = link and tonumber(link:match("item:(%d+)"))
-    local maxStack = GetMerchantItemMaxStack(index) or 1
+    if not id or (expectedID and id ~= expectedID) then return end
+    local maxStack = math.max(1, GetMerchantItemMaxStack(index) or 1)
     bundleSize = (bundleSize and bundleSize > 0) and bundleSize or 1
 
     local items = Items()
-    local entry = id and items[id]
-    if not entry and id and autoAdd and ns.DB.autoAdd then
+    local entry = items[id]
+    if not entry and autoAdd and ns.DB.autoAdd then
         entry = AddItem(id, link, math.min(maxStack, MAX_SLIDER), "click")
     end
 
     -- price limit per item
-    if entry and entry.maxPrice and not hasExtendedCost and price and price > 0 then
+    if entry and entry.maxPrice then
         local unitPrice = price / bundleSize
         if unitPrice > entry.maxPrice then
             Debug("above price limit", name, "price", unitPrice, "limit", entry.maxPrice)
@@ -122,10 +180,7 @@ local function Plan(index, moneyLeft, quiet, autoAdd, bags)
     if numAvailable and numAvailable >= 0 then
         amount = math.min(amount, numAvailable * bundleSize)
     end
-    -- Limit by gold (only computable for pure gold prices)
-    if not hasExtendedCost and price and price > 0 then
-        amount = math.min(amount, math.floor(moneyLeft / price) * bundleSize)
-    end
+    amount = math.min(amount, math.floor(moneyLeft / price) * bundleSize)
 
     if amount < 1 then
         Debug("not enough gold or stock", name, "stock", numAvailable, "price", price)
@@ -133,25 +188,59 @@ local function Plan(index, moneyLeft, quiet, autoAdd, bags)
         return nil, "gold"
     end
 
-    -- Limit by free bag space
+    -- Only buy complete bundles. Never round a target up.
+    amount = math.floor(amount / bundleSize) * bundleSize
+    maxStack = math.floor(maxStack / bundleSize) * bundleSize
+    if amount == 0 or maxStack == 0 then
+        if not quiet then Print(L.BUNDLE) end
+        return nil, "have"
+    end
     if bags then
-        local slots = math.ceil(amount / maxStack)
-        if slots > bags.free then
-            local cap = bags.free * maxStack
-            if cap < 1 then
-                Debug("bags full", name)
+        local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+        local stack = C_Item and C_Item.GetItemMaxStackSizeByID and C_Item.GetItemMaxStackSizeByID(id)
+        stack = stack or (info and select(8, info(id))) or maxStack
+        stack = math.max(1, stack)
+        local room = ns.StackRoom(id, stack)
+        local family = ItemFamily and ItemFamily(id) or 0
+        local capacity = room + bags.free * stack
+        for mask, free in pairs(bags.special) do
+            if band and band(mask, family) ~= 0 then capacity = capacity + free * stack end
+        end
+        if amount > capacity then
+            amount = math.floor(capacity / bundleSize) * bundleSize
+            if amount < 1 then
                 if not quiet then Print(string.format(L.BAGS_FULL, name)) end
                 return nil, "bags"
             end
-            amount = math.min(amount, cap)
             if not quiet then Print(string.format(L.BAGS_LIMIT, amount, name)) end
         end
-        bags.free = bags.free - math.ceil(amount / maxStack)
+        local slots = math.max(0, math.ceil((amount - room) / stack))
+        for mask, free in pairs(bags.special) do
+            if band and band(mask, family) ~= 0 then
+                local used = math.min(slots, free)
+                bags.special[mask] = free - used
+                slots = slots - used
+            end
+        end
+        bags.free = bags.free - slots
     end
 
-    local cost = (not hasExtendedCost and price) and (price * amount / bundleSize) or 0
+    local cost = price * amount / bundleSize
     Debug("plan", name, "id", id, "amount", amount, "maxStack", maxStack, "stock", numAvailable, "price", price)
-    return { index = index, id = id, amount = amount, maxStack = maxStack, name = name, cost = cost }
+    return { index = index, id = id, listed = entry, price = price, bundle = bundleSize, amount = amount, maxStack = maxStack, name = name, cost = cost }
+end
+
+-- Check the whole order before buying anything. Slots and bag counts can change.
+ValidatePurchase = function(order)
+    ns.InvalidateBags()
+    local money, bags = GetMoney(), NewBagBudget()
+    for _, old in ipairs(order.batch or { order }) do
+        local plan = Plan(old.index, money, true, false, bags)
+        if not plan or not old.id or plan.id ~= old.id or plan.amount ~= old.amount
+            or plan.cost ~= old.cost then return false end
+        money = money - plan.cost
+    end
+    return true
 end
 
 local function NeedsConfirm(cost)
@@ -159,39 +248,55 @@ local function NeedsConfirm(cost)
 end
 
 local function BuyStack(index)
+    if queue or pending then return end
+    ns.InvalidateBags()
     local plan = Plan(index, GetMoney(), false, true, NewBagBudget())
     if not plan then return end
     if NeedsConfirm(plan.cost) then
+        ns.CancelPurchase()
         pending = plan
         StaticPopup_Show("QUICKSTACK_CONFIRM", string.format(L.CONFIRM, plan.amount, plan.name, Coins(plan.cost)))
         return
     end
-    DoBuy(plan)
+    Start(plan)
 end
 
 -- Buys every listed item this vendor sells (up to your amounts, your gold, your bag space)
 -- and prints a short summary.
-local function BuyAll()
-    if not ns.atMerchant then return end
+local function BuildOrder()
     local items = Items()
     local ids = {}
     for id in pairs(items) do
         if ns.currentIndex[id] then ids[#ids + 1] = id end
     end
-    table.sort(ids, function(a, b) return (items[a].name or "") < (items[b].name or "") end)
+    table.sort(ids, function(a, b)
+        local left, right = items[a].name or "", items[b].name or ""
+        if left == right then return a < b end
+        return left < right
+    end)
     local money, bags = GetMoney(), NewBagBudget()
-    local plans, total = {}, 0
+    local plans, total, byId = {}, 0, {}
     local skipped = { price = 0, bags = 0 }
     for _, id in ipairs(ids) do
-        local plan, reason = Plan(ns.currentIndex[id], money, true, false, bags)
+        local plan, reason = Plan(ns.currentIndex[id], money, true, false, bags, id)
         if plan then
             plans[#plans + 1] = plan
+            byId[id] = plan
             money = money - plan.cost
             total = total + plan.cost
         elseif skipped[reason] then
             skipped[reason] = skipped[reason] + 1
         end
     end
+    return plans, total, skipped, ids, byId
+end
+
+ns.BuildOrder = BuildOrder
+local function BuyAll()
+    if not ns.atMerchant or queue or pending then return end
+    if MerchantFrame and MerchantFrame.selectedTab == 2 then return end
+    ns.InvalidateBags()
+    local plans, total, skipped = BuildOrder()
     local parts = {}
     if skipped.price > 0 then parts[#parts + 1] = string.format(L.SKIP_PRICE, skipped.price) end
     if skipped.bags > 0 then parts[#parts + 1] = string.format(L.SKIP_BAGS, skipped.bags) end
@@ -203,16 +308,17 @@ local function BuyAll()
     local summary = string.format(L.SUMMARY, #plans, Coins(total)) .. skipText
     Debug("buy all", #plans, "items, cost", total)
     if NeedsConfirm(total) then
+        ns.CancelPurchase()
         pending = { batch = plans, summary = summary }
         StaticPopup_Show("QUICKSTACK_CONFIRM", string.format(L.CONFIRM_ALL, #plans, Coins(total)))
         return
     end
-    for _, plan in ipairs(plans) do DoBuy(plan) end
-    Print(summary)
+    Start({ batch = plans, summary = summary })
 end
 
 local function OnItemClick(self, button)
-    if button ~= "LeftButton" then return end
+    if not ns.atMerchant or button ~= "LeftButton" then return end
+    if MerchantFrame and MerchantFrame.selectedTab == 2 then return end
     local check = MODIFIERS[ns.DB.modifier]
     if not (check and check()) then return end
     local index = self:GetID()

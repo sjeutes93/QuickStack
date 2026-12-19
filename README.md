@@ -4,6 +4,19 @@
 
 *Nachkaufen in Sekunden: Alt + Linksklick beim Händler kauft die Menge, die du pro Item einstellst.*
 
+## QuickStack 1.12
+
+Use /qs to search your active list by name or ID. Click the sort or category button to cycle options. Filters only change the list view. Buy All covers the active profile and uses the displayed total. Change menu scale with the UI percentage button in Settings.
+
+The minimap tooltip shows missing restock targets. Open a profession, select a recipe, enter a craft count and click Add reagents. If the profession window is unsupported, use the commands below.
+
+### Commands
+- Compare needed items shared by vendors. Best saving of at least 10% and 1 silver, quotes up to 90 days old. Click the tip or use /qs way for TomTom, map or coordinates.
+- Open a profession. Retail /qs recipe 20 12345 uses recipe ID 12345 for 20 crafts. Append 1 to choose the first reagent in each multi-choice slot. Classic with legacy trade skill API /qs recipe 20 uses the selected recipe.
+- Required materials become restock targets in the active profile. Higher targets remain. Fixed amounts switch to target mode. No automatic purchase.
+
+The queue buys complete bundles for coins only. It stops after four seconds without matching bag and money changes. Check inventory before retrying. Price quotes older than 180 days are removed on load. Distances are straight-line estimates.
+
 ## Features
 - One-click buying with a modifier key (Alt, Ctrl or Shift)
 - Your own amount per item (slider, or type any number up to 1000), saved automatically
@@ -11,7 +24,7 @@
 - Profiles per character, export and import of your item list
 - Optional confirmation before expensive purchases
 - Items are added on their first Alt-click, or by dragging them from your bags into the menu
-- Never buys more than the vendor has or you can afford, or than fits in your bags
+- Plans quantities using listed stock, available money and estimated bag space
 - Optional maximum price per item
 - "Buy all" button next to the vendor window and a chat hint when another vendor is cheaper
 - Price table at the vendor and in tooltips, comparing with the cheapest vendor you have seen (e.g. reputation discounts)

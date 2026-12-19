@@ -14,9 +14,10 @@ local function OwnVersion()
 end
 
 local function ParseVersion(v)
-    local a, b, c = tostring(v or ""):match("^v?(%d+)%.?(%d*)%.?(%d*)")
-    if not a then return nil end
-    return { tonumber(a) or 0, tonumber(b) or 0, tonumber(c) or 0 }
+    if type(v) ~= "string" or #v > 18 then return end
+    local a, b, c = v:match("^v?(%d+)%.(%d+)%.(%d+)$")
+    if not a or #a > 4 or #b > 4 or #c > 4 then return end
+    return { tonumber(a), tonumber(b), tonumber(c) }
 end
 
 local function CompareVersions(x, y)

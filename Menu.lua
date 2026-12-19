@@ -27,6 +27,7 @@ end
 local function BuildMenu()
     if ns.menu then return end
     ns.menu = NewFrame(UIParent, "QuickStackMenu")
+    ns.menu:SetScale(ns.DB.menuScale or 1)
     ns.menu:SetSize(600, 620)
     ns.menu:SetPoint("CENTER")
     ns.menu:SetFrameStrata("DIALOG")

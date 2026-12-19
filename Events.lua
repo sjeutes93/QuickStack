@@ -28,6 +28,14 @@ local defaults = ns.defaults
 ----------------------------------------------------------------------
 -- Events & slash command
 ----------------------------------------------------------------------
+local scheduled
+local function UpdateMerchant()
+    scheduled = nil
+    if not ns.atMerchant then return end
+    ScanMerchant()
+    ns.RefreshPanel()
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
@@ -35,6 +43,7 @@ frame:RegisterEvent("MERCHANT_SHOW")
 frame:RegisterEvent("MERCHANT_UPDATE")
 frame:RegisterEvent("MERCHANT_CLOSED")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
+frame:RegisterEvent("PLAYER_MONEY")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("GROUP_ROSTER_UPDATE")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -55,6 +64,8 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         if not ns.DB.profiles.Default then ns.DB.profiles.Default = { items = {} } end
         if not MODIFIERS[ns.DB.modifier] then ns.DB.modifier = "alt" end
         InitStats()
+        ns.CleanPrices()
+        if not ParseVersion(ns.DB.newestSeen) then ns.DB.newestSeen = nil end
         HookTooltips()
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
             C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
@@ -69,25 +80,35 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     elseif event == "PLAYER_LOGIN" then
         if ns.DB then
             SetupLauncher()
+            ns.AttachRecipeButton()
+            ns.UpdateSupply()
             InstallErrorCapture()
             CreateOptionsPanel()
         end
+    elseif event == "ADDON_LOADED" and ns.DB then
+        ns.AttachRecipeButton()
+    elseif event == "PLAYER_MONEY" then
+        ns.CheckPurchase()
     elseif event == "MERCHANT_SHOW" then
+        ns.CancelPurchase()
         ns.atMerchant = true
         HookButtons()
-        ScanMerchant()
         StatsBaseline()
+        ScanMerchant()
         ns.RefreshPanel()
         CheaperHint()
         if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "prices" then ns.RefreshPrices() end
     elseif event == "MERCHANT_UPDATE" then
-        if ns.atMerchant then
-            ScanMerchant()
-            ns.RefreshPanel()
+        if ns.atMerchant and not scheduled then
+            scheduled = true
+            if C_Timer and C_Timer.After then C_Timer.After(0.1, UpdateMerchant) else UpdateMerchant() end
         end
     elseif event == "MERCHANT_CLOSED" then
+        ns.InvalidateBags()
+        ns.CheckPurchase(true)
         StatsReconcile(true)
         ns.atMerchant = false
+        ns.CancelPurchase()
         OnMerchantClosed()
         if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "prices" then ns.RefreshPrices() end
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -101,7 +122,10 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         if arg1 == PREFIX and ns.DB then OnRemoteVersion(arg2, arg3, arg4) end
     elseif event == "BAG_UPDATE_DELAYED" then
         if not ns.DB then return end
-        if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "items" and ns.RefreshItems then ns.RefreshItems() end
+        ns.InvalidateBags()
+        ns.CheckPurchase()
+        ns.UpdateSupply()
+        if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "items" then ns.RefreshOwned() end
         if ns.atMerchant then
             ns.RefreshPanel()
             StatsSchedule()
@@ -113,6 +137,7 @@ end)
 SLASH_QUICKSTACK1 = "/qs"
 SLASH_QUICKSTACK2 = "/quickstack"
 SlashCmdList["QUICKSTACK"] = function(msg)
+    if ns.ShoppingCommand((msg or ""):lower()) then return end
     msg = (msg or ""):lower():gsub("%s+", "")
     if MODIFIERS[msg] then
         ns.DB.modifier = msg

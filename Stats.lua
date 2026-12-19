@@ -52,14 +52,17 @@ end
 local GetNumSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
 local GetSlotInfo = (C_Container and C_Container.GetContainerItemInfo) or GetContainerItemInfo
 
+local bagCounts, occupied
+function ns.InvalidateBags()
+    bagCounts, occupied = nil, nil
+end
+
 local function SnapshotBags()
+    if bagCounts then return bagCounts end
     local snap = {}
     if not (GetNumSlots and GetSlotInfo) then return snap end
-    local last = NUM_BAG_SLOTS or 4
-    if Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag then
-        last = math.max(last, Enum.BagIndex.ReagentBag)
-    end
-    for bag = 0, last do
+    occupied = {}
+    for bag = 0, ns.LastBag() do
         for slot = 1, (GetNumSlots(bag) or 0) do
             local a, b, _, _, _, _, link, _, _, id = GetSlotInfo(bag, slot)
             local itemID, count
@@ -69,10 +72,21 @@ local function SnapshotBags()
                 count = b
                 itemID = id or (link and tonumber(link:match("item:(%d+)")))
             end
-            if itemID then snap[itemID] = (snap[itemID] or 0) + (count or 1) end
+            if itemID then
+                snap[itemID] = (snap[itemID] or 0) + (count or 1)
+                occupied[itemID] = (occupied[itemID] or 0) + 1
+            end
         end
     end
+    bagCounts = snap
     return snap
+end
+
+function ns.StackRoom(id, stack)
+    if stack <= 1 then return 0 end
+    local snap = SnapshotBags()
+    if not occupied then return (-ns.BagCount(id)) % stack end
+    return math.max(0, (occupied[id] or 0) * stack - (snap[id] or 0))
 end
 
 local function SellPrice(id)
@@ -84,6 +98,7 @@ end
 local baseBags, baseMoney
 
 local function Baseline()
+    ns.InvalidateBags()
     baseBags, baseMoney = SnapshotBags(), GetMoney()
 end
 
