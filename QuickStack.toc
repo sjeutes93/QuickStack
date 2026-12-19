@@ -4,6 +4,7 @@
 ## Notes: Alt + Left-click to buy a set amount or restock to a target.
 ## Notes-deDE: Alt + Linksklick kauft die gewählte Menge oder füllt bis zur Zielmenge auf.
 ## Author: sjeutes93
+## X-Curse-Project-ID: 1798415
 ## X-Website: https://github.com/sjeutes93/QuickStack
 ## Version: @project-version@
 ## Category: Inventory
