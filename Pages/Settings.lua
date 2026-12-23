@@ -72,12 +72,16 @@ local function BuildSettingsPage(page)
         function() return ns.DB.checkBags end, function(v) ns.DB.checkBags = v; ns.RefreshPanel() end)
     c9:SetPoint("TOPLEFT", 0, -332)
 
+    local c10 = NewCheck(page, L.REMIND_RESTOCK,
+        function() return ns.DB.remindRestock end, function(v) ns.DB.remindRestock = v end)
+    c10:SetPoint("TOPLEFT", 0, -362)
+
     local confirmLabel = NewText(page, "GameFontHighlight")
-    confirmLabel:SetPoint("TOPLEFT", 0, -374)
+    confirmLabel:SetPoint("TOPLEFT", 0, -404)
     confirmLabel:SetWidth(380)
     confirmLabel:SetText(L.CONFIRM_LABEL)
     local confirmInput = NewInput(page, 60, 22, true)
-    confirmInput:SetPoint("TOPLEFT", 396, -370)
+    confirmInput:SetPoint("TOPLEFT", 396, -400)
     confirmInput:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     confirmInput:SetScript("OnEditFocusLost", function(self)
         ns.DB.confirmGold = math.max(0, math.floor(tonumber(self:GetText()) or 0))
@@ -98,10 +102,10 @@ local function BuildSettingsPage(page)
     ShowScale()
 
     local reset = NewButton(page, L.RESET_MINIMAP, 240, 24)
-    reset:SetPoint("TOPLEFT", 0, -410)
+    reset:SetPoint("TOPLEFT", 0, -440)
     reset:SetScript("OnClick", ResetMinimapPosition)
     local clear = NewButton(page, L.CLEAR_PRICES, 240, 24)
-    clear:SetPoint("TOPLEFT", 250, -410)
+    clear:SetPoint("TOPLEFT", 250, -440)
     clear:SetScript("OnClick", function()
         wipe(ns.DB.prices)
         ns.destination = nil
@@ -111,14 +115,14 @@ local function BuildSettingsPage(page)
     end)
 
     local info = NewText(page, "GameFontHighlightSmall")
-    info:SetPoint("TOPLEFT", 0, -448)
+    info:SetPoint("TOPLEFT", 0, -478)
     info:SetWidth(PAGE_W)
     info:SetWordWrap(true)
     info:SetText(L.UNLISTED)
 
     ns.RefreshSettings = function()
         for key, b in pairs(modButtons) do SetSelected(b, ns.DB.modifier == key) end
-        c1:Refresh(); c2:Refresh(); c3:Refresh(); c4:Refresh(); c5:Refresh(); c6:Refresh(); c7:Refresh(); c8:Refresh(); c9:Refresh()
+        c1:Refresh(); c2:Refresh(); c3:Refresh(); c4:Refresh(); c5:Refresh(); c6:Refresh(); c7:Refresh(); c8:Refresh(); c9:Refresh(); c10:Refresh()
         confirmInput:SetText(tostring(ns.DB.confirmGold or 0))
     end
 end

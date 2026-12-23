@@ -1,3 +1,7 @@
+## 1.13.0
+- Restock reminder: ten seconds after login QuickStack lists your "top up" items that are below their target (at most five, with a counter for the rest). It stays quiet when nothing is low. Switch it off in the settings
+- Automated tests with a mock of the WoW API in the new `tests` folder (buying queue, prices, waypoint, recipes, update notice, reminder)
+
 ## 1.12.0
 - Queue one stack at a time. Verify item and money changes before tracking purchases. Stop on timeout, partial delivery or changed offers. Skip non-coin offers.
 - Show a budget-aware total. Allow space in partial stacks and matching specialty bags.

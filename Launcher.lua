@@ -25,6 +25,25 @@ function ns.UpdateSupply()
     if badge then badge:SetText(low and "|cffff6600!|r" or "") end
     if broker then broker.icon = low and "Interface\\Icons\\INV_Misc_Bag_10" or "Interface\\Icons\\INV_Misc_Coin_01" end
 end
+-- One chat line per session that lists "top up" items running low
+function ns.RestockReminder()
+    if not (ns.DB and ns.DB.remindRestock) then return end
+    local low = {}
+    for id, entry in pairs(ns.Items()) do
+        if entry.mode == "target" then
+            local need, have = ns.Need(entry, id)
+            if need > 0 then low[#low + 1] = { name = entry.name or ("Item " .. id), have = have or 0, amount = entry.amount } end
+        end
+    end
+    if #low == 0 then return end
+    table.sort(low, function(a, b) return a.name < b.name end)
+    local parts = {}
+    for i = 1, math.min(5, #low) do
+        parts[i] = string.format("%s %d/%d", low[i].name, low[i].have, low[i].amount)
+    end
+    if #low > 5 then parts[#parts + 1] = string.format("+%d", #low - 5) end
+    ns.Print(string.format(L.RESTOCK_REMINDER, table.concat(parts, ", ")))
+end
 local atan2 = math.atan2 or math.atan
 local SHAPES = {
     ["ROUND"] = { true, true, true, true },

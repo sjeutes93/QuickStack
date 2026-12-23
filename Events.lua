@@ -114,6 +114,10 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     elseif event == "PLAYER_ENTERING_WORLD" then
         if ns.DB then
             NotifyUpdate()
+            if not ns.reminded then
+                ns.reminded = true
+                if C_Timer and C_Timer.After then C_Timer.After(10, ns.RestockReminder) end
+            end
             if C_Timer and C_Timer.After then C_Timer.After(8, BroadcastVersion) else BroadcastVersion() end
         end
     elseif event == "GROUP_ROSTER_UPDATE" then

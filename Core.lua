@@ -34,6 +34,7 @@ local defaults = {
     statsSort = "spent",
     stats = {},
     hintCheaper = true,
+    remindRestock = true,
     errors = {},
     minimapAngle = 215,
     profiles = {},
