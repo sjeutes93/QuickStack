@@ -39,6 +39,8 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
+pcall(frame.RegisterEvent, frame, "PLAYER_SPECIALIZATION_CHANGED")
+pcall(frame.RegisterEvent, frame, "ACTIVE_TALENT_GROUP_CHANGED")
 frame:RegisterEvent("MERCHANT_SHOW")
 frame:RegisterEvent("MERCHANT_UPDATE")
 frame:RegisterEvent("MERCHANT_CLOSED")
@@ -77,8 +79,11 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         if own and seen and CompareVersions(seen, own) <= 0 then
             ns.DB.newestSeen, ns.DB.notifiedVersion = nil, nil
         end
+    elseif event == "ACTIVE_TALENT_GROUP_CHANGED" or (event == "PLAYER_SPECIALIZATION_CHANGED" and arg1 == "player") then
+        ns.SwitchSpec()
     elseif event == "PLAYER_LOGIN" then
         if ns.DB then
+            ns.SwitchSpec()
             SetupLauncher()
             ns.AttachRecipeButton()
             ns.UpdateSupply()
@@ -91,12 +96,14 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         ns.CheckPurchase()
     elseif event == "MERCHANT_SHOW" then
         ns.CancelPurchase()
+        ns.BeginVisit()
         ns.atMerchant = true
         HookButtons()
         StatsBaseline()
         ScanMerchant()
         ns.RefreshPanel()
         CheaperHint()
+        if not (InCombatLockdown and InCombatLockdown()) then ns.BuyAll(true) end
         if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "prices" then ns.RefreshPrices() end
     elseif event == "MERCHANT_UPDATE" then
         if ns.atMerchant and not scheduled then
@@ -110,6 +117,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         ns.atMerchant = false
         ns.CancelPurchase()
         OnMerchantClosed()
+        if ns.RefreshCart then ns.RefreshCart() end
         if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "prices" then ns.RefreshPrices() end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if ns.DB then
@@ -137,6 +145,7 @@ end)
 SLASH_QUICKSTACK1 = "/qs"
 SLASH_QUICKSTACK2 = "/quickstack"
 SlashCmdList["QUICKSTACK"] = function(msg)
+    if msg and (msg:lower() == "cart" or msg:lower() == "warenkorb") then ns.OpenCart(); return end
     if ns.ShoppingCommand((msg or ""):lower()) then return end
     msg = (msg or ""):lower():gsub("%s+", "")
     if MODIFIERS[msg] then

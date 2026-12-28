@@ -25,6 +25,17 @@ end
 
 -- One request in flight. Only matching bag and money changes confirm it.
 local queue, waiting, pending
+local spent = 0
+function ns.BeginVisit()
+    spent = 0
+end
+function ns.Remaining()
+    local limit = (ns.DB.budget or 0) * 10000
+    return limit > 0 and math.max(0, limit - spent) or GetMoney()
+end
+local function Funds()
+    return math.min(GetMoney(), ns.Remaining())
+end
 local function StopQueue()
     waiting, queue = nil, nil
     Print(L.STOPPED)
@@ -43,14 +54,15 @@ local function Advance()
     local amount = math.min(plan.amount, plan.maxStack)
     local cost = amount * plan.price / plan.bundle
     local entry = Items()[plan.id]
-    if not ns.atMerchant or not name or purchasable == false or extended or price ~= plan.price
+    if (queue.batch and entry and entry.skip) or not ns.atMerchant or not name or purchasable == false or extended or price ~= plan.price
         or (bundle or 1) ~= plan.bundle or not link or tonumber(link:match("item:(%d+)")) ~= plan.id
-        or GetMoney() < cost or (stock and stock >= 0 and stock * plan.bundle < amount)
+        or Funds() < cost or (stock and stock >= 0 and stock * plan.bundle < amount)
         or (entry and (Need(entry, plan.id) < amount or (entry.maxPrice and price > entry.maxPrice * plan.bundle)))
         or (plan.listed and entry ~= plan.listed) then return StopQueue() end
     local request = { id = plan.id, name = name, amount = amount, cost = cost,
         before = ns.BagCount(plan.id), money = GetMoney() }
     waiting = request
+    spent = spent + cost -- keep uncertain requests reserved until the vendor closes
     local ok = pcall(BuyMerchantItem, plan.index, amount)
     if not ok then return StopQueue() end
     if C_Timer and C_Timer.After then
@@ -62,15 +74,16 @@ function ns.CheckPurchase(closing)
     local r = waiting
     if not r then return end
     local gained = ns.BagCount(r.id) - r.before
-    local spent = r.money - GetMoney()
-    if gained <= 0 or spent <= 0 then return end
-    if gained > r.amount or spent * r.amount ~= r.cost * gained then return StopQueue() end
+    local paid = r.money - GetMoney()
+    if gained <= 0 or paid <= 0 then return end
+    if gained > r.amount or paid * r.amount ~= r.cost * gained then return StopQueue() end
     waiting = nil
     local plan = queue.plans[queue.index]
-    local partial = gained < r.amount
-    r.amount, r.cost = gained, spent
+    local requestAmount = r.amount
+    local partial = gained < requestAmount
+    r.amount, r.cost = gained, paid
     ns.RecordPurchase(r)
-    if partial then return StopQueue() end
+    if partial then spent = spent - (plan.price * (requestAmount - gained) / plan.bundle); return StopQueue() end
     plan.amount = plan.amount - gained
     if plan.amount == 0 then queue.index = queue.index + 1 end
     if not closing then Advance() end
@@ -78,7 +91,7 @@ end
 
 local function Start(order)
     if queue then return end
-    queue = { plans = order.batch or { order }, index = 1, summary = order.summary }
+    queue = { batch = order.batch ~= nil, plans = order.batch or { order }, index = 1, summary = order.summary }
     Advance()
 end
 
@@ -233,10 +246,11 @@ end
 -- Check the whole order before buying anything. Slots and bag counts can change.
 ValidatePurchase = function(order)
     ns.InvalidateBags()
-    local money, bags = GetMoney(), NewBagBudget()
+    local money, bags = Funds(), NewBagBudget()
     for _, old in ipairs(order.batch or { order }) do
+        if order.batch and (not Items()[old.id] or Items()[old.id].skip) then return false end
         local plan = Plan(old.index, money, true, false, bags)
-        if not plan or not old.id or plan.id ~= old.id or plan.amount ~= old.amount
+        if not plan or plan.listed ~= old.listed or not old.id or plan.id ~= old.id or plan.amount ~= old.amount
             or plan.cost ~= old.cost then return false end
         money = money - plan.cost
     end
@@ -250,7 +264,7 @@ end
 local function BuyStack(index)
     if queue or pending then return end
     ns.InvalidateBags()
-    local plan = Plan(index, GetMoney(), false, true, NewBagBudget())
+    local plan = Plan(index, Funds(), false, true, NewBagBudget())
     if not plan then return end
     if NeedsConfirm(plan.cost) then
         ns.CancelPurchase()
@@ -263,18 +277,22 @@ end
 
 -- Buys every listed item this vendor sells (up to your amounts, your gold, your bag space)
 -- and prints a short summary.
-local function BuildOrder()
+local function BuildOrder(auto)
     local items = Items()
     local ids = {}
     for id in pairs(items) do
-        if ns.currentIndex[id] then ids[#ids + 1] = id end
+        local e = items[id]
+        if ns.currentIndex[id] and not e.skip and (not auto or (e.auto and e.mode == "target")) then
+            ids[#ids + 1] = id
+        end
     end
     table.sort(ids, function(a, b)
+        if (not not items[a].favorite) ~= (not not items[b].favorite) then return items[a].favorite end
         local left, right = items[a].name or "", items[b].name or ""
         if left == right then return a < b end
         return left < right
     end)
-    local money, bags = GetMoney(), NewBagBudget()
+    local money, bags = Funds(), NewBagBudget()
     local plans, total, byId = {}, 0, {}
     local skipped = { price = 0, bags = 0 }
     for _, id in ipairs(ids) do
@@ -292,16 +310,17 @@ local function BuildOrder()
 end
 
 ns.BuildOrder = BuildOrder
-local function BuyAll()
+local function BuyAll(auto)
     if not ns.atMerchant or queue or pending then return end
     if MerchantFrame and MerchantFrame.selectedTab == 2 then return end
     ns.InvalidateBags()
-    local plans, total, skipped = BuildOrder()
+    local plans, total, skipped = BuildOrder(auto == true)
     local parts = {}
     if skipped.price > 0 then parts[#parts + 1] = string.format(L.SKIP_PRICE, skipped.price) end
     if skipped.bags > 0 then parts[#parts + 1] = string.format(L.SKIP_BAGS, skipped.bags) end
     local skipText = #parts > 0 and (" " .. string.format(L.SKIPPED, table.concat(parts, ", "))) or ""
     if #plans == 0 then
+        if auto == true then return end
         Print(L.NOTHING_TO_BUY .. skipText)
         return
     end

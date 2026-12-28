@@ -16,6 +16,7 @@ local function ShowTab(key)
     end
     for k, tab in pairs(tabs) do SetSelected(tab, k == key) end
     ns.menu.currentTab = key
+    if key == "cart" then ns.RefreshCart() end
     if key == "items" and ns.RefreshItems then ns.RefreshItems() end
     if key == "prices" and ns.RefreshPrices then ns.RefreshPrices() end
     if key == "stats" and ns.RefreshStats then ns.RefreshStats() end
@@ -38,6 +39,7 @@ local function BuildMenu()
     ns.menu:SetScript("OnDragStart", ns.menu.StartMoving)
     ns.menu:SetScript("OnDragStop", ns.menu.StopMovingOrSizing)
     ns.menu:SetBackdrop(DIALOG_BACKDROP)
+    ns.Theme()
     tinsert(UISpecialFrames, "QuickStackMenu")
     ns.menu:Hide()
 
@@ -51,7 +53,8 @@ local function BuildMenu()
 
     local ver = ns.menu:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     ver:SetPoint("BOTTOMLEFT", 26, 14)
-    ver:SetText("v" .. ((GetMeta and GetMeta(ADDON, "Version")) or ""))
+    local version = (GetMeta and GetMeta(ADDON, "Version")) or ""
+    ver:SetText("v" .. version:gsub("^v", ""))
 
     ns.menu.update = ns.menu:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     ns.menu.update:SetPoint("BOTTOMRIGHT", -26, 14)
@@ -86,6 +89,15 @@ local function BuildMenu()
         pages[def.key] = page
     end
 
+    local cart = NewButton(ns.menu, L.CART, 135, 23)
+    cart:SetPoint("TOPLEFT", 24, -23)
+    cart:SetScript("OnClick", function() ShowTab("cart") end)
+    tabs.cart = cart
+    pages.cart = CreateFrame("Frame", nil, ns.menu)
+    pages.cart:SetPoint("TOPLEFT", 24, -92)
+    pages.cart:SetPoint("BOTTOMRIGHT", -24, 28)
+    pages.cart:Hide()
+    ns.BuildCartPage(pages.cart)
     ns.BuildItemsPage(pages.items)
     ns.BuildPricesPage(pages.prices)
     ns.BuildStatsPage(pages.stats)
@@ -103,6 +115,13 @@ ns.ToggleMenu = function()
         ns.menu:Show()
         ShowTab(ns.menu.currentTab or "items")
     end
+end
+
+function ns.OpenCart()
+    BuildMenu()
+    ns.menu:Show()
+    ns.ResetCartTab()
+    ShowTab("cart")
 end
 
 ns.PAGE_W = PAGE_W

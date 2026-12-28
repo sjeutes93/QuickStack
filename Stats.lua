@@ -21,6 +21,7 @@ local function RecordPurchase(plan)
         st.bought[plan.id] = e
     end
     e.name = plan.name or e.name
+    e.lastAmount = plan.amount
     e.qty = e.qty + plan.amount
     e.spent = e.spent + plan.cost
     e.last = time()

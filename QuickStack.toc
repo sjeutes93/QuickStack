@@ -23,6 +23,8 @@ Shopping.lua
 Prices.lua
 Stats.lua
 Launcher.lua
+Planner.lua
+Config.lua
 Menu.lua
 Pages\Items.lua
 Pages\Prices.lua

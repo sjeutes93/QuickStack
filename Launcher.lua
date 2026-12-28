@@ -8,6 +8,7 @@ local defaults = ns.defaults
 ----------------------------------------------------------------------
 local mmButton, broker, badge
 local function SupplyTooltip(tt)
+    ns.Dashboard(tt)
     for id, entry in pairs(ns.Items()) do
         if entry.mode == "target" then
             local need, have = ns.Need(entry, id)
@@ -178,6 +179,10 @@ local function SetupLauncher()
     UpdateMinimapVisibility()
 end
 
+function ns.RefreshMinimap()
+    if ldbIcon then ldbIcon:Refresh(ADDON, ns.DB.minimap) else UpdateMinimapPosition() end
+    UpdateMinimapVisibility()
+end
 ns.ResetMinimapPosition = ResetMinimapPosition
 ns.SetupLauncher = SetupLauncher
 ns.UpdateMinimapVisibility = UpdateMinimapVisibility

@@ -2,4 +2,7 @@
     <Binding name="QUICKSTACK_TOGGLE" header="QUICKSTACK" category="ADDONS">
         QuickStack_Toggle()
     </Binding>
+    <Binding name="QUICKSTACK_BUY" header="QUICKSTACK" category="ADDONS">
+        QuickStack_Buy()
+    </Binding>
 </Bindings>

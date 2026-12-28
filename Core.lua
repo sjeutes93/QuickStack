@@ -22,6 +22,7 @@ ns.atMerchant = false
 local defaults = {
     modifier = "alt",
     autoAdd = true,
+    budget = 0, compact = false, dark = false, specs = {},
     showMinimap = true,
     showPanel = true,
     showTooltip = true,
@@ -128,7 +129,8 @@ local function RefreshAll()
     if ns.UpdateSupply then ns.UpdateSupply() end
     if ns.menu and ns.menu:IsShown() then
         local tab = ns.menu.currentTab
-        if tab == "items" then ns.RefreshItems()
+        if tab == "cart" then ns.RefreshCart()
+        elseif tab == "items" then ns.RefreshItems()
         elseif tab == "prices" then ns.RefreshPrices()
         elseif tab == "profiles" then ns.RefreshProfiles() end
     end

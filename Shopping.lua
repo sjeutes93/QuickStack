@@ -17,7 +17,7 @@ function ns.IsRecentPrice(e)
     return e.t and e.t >= time() - 90 * 86400
 end
 
-local function Distance(a, b)
+function ns.Distance(a, b)
     if not a or not b or not C_Map or not C_Map.GetWorldPosFromMapPos or not CreateVector2D then return end
     local function World(pos)
         return C_Map.GetWorldPosFromMapPos(pos[1], CreateVector2D(pos[2], pos[3]))
@@ -36,7 +36,7 @@ function ns.RouteTip(current, prices)
     local totals, n = {}, 0
     for id, item in pairs(ns.Items()) do
         local q = ns.Need(item, id)
-        if q > 0 and prices[id] then
+        if not item.skip and q > 0 and prices[id] then
             n = n + 1
             for key, e in pairs(ns.DB.prices[id] or {}) do
                 if key ~= current.key and ns.IsRecentPrice(e) then
@@ -54,7 +54,7 @@ function ns.RouteTip(current, prices)
     local best
     for _, a in pairs(totals) do
         if a.save >= 100 and a.save * 10 >= a.cost then
-            local ok, yards = pcall(Distance, current.pos, a.last.pos)
+            local ok, yards = pcall(ns.Distance, current.pos, a.last.pos)
             if ok then a.yards = yards end
             -- Savings first. Prefer the shorter trip for equal savings.
             if not best or a.save > best.save or (a.save == best.save and

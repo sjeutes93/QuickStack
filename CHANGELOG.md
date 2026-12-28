@@ -1,3 +1,12 @@
+## 1.13.0
+
+- Open the cart with /qs cart. Prioritize favorites, skip individual items and turn past purchases into restock targets.
+- Set a gold limit per vendor visit. Automatic restocking is off by default. Enable it for individual targets to refill them when you open a vendor outside combat.
+- Compare vendor prices with Auctionator or TradeSkillMaster, review recent price changes and see estimated reputation discounts where available.
+- Plan stops using the lowest recorded price for each item. Check missing supplies and estimated costs from the minimap.
+- Try the compact vendor panel, dark theme and updated item icons. Assign Buy All in WoW's key bindings.
+- Link profiles to specializations and transfer settings and shopping lists between installations.
+
 ## 1.12.0
 - Queue one stack at a time. Verify item and money changes before tracking purchases. Stop on timeout, partial delivery or changed offers. Skip non-coin offers.
 - Show a budget-aware total. Allow space in partial stacks and matching specialty bags.

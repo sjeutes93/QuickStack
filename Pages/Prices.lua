@@ -1,6 +1,7 @@
 -- QuickStack - Menu page: prices
 local ADDON, ns = ...
 local Age = ns.Age
+local unpack = unpack or table.unpack
 local Box = ns.Box
 local Coins = ns.Coins
 local GetIcon = ns.GetIcon
@@ -56,6 +57,11 @@ local function BuildPricesPage(page)
         row.best = NewText(row, "GameFontHighlight")
         row.best:SetPoint("TOPRIGHT", -12, -12)
         row.best:SetJustifyH("RIGHT")
+        row.market = NewText(row,"GameFontHighlightSmall")
+        row.market:SetPoint("BOTTOMLEFT", 12, 9)
+        row.trend = NewText(row,"GameFontHighlightSmall")
+        row.trend:SetPoint("BOTTOMRIGHT", -122, 9)
+        row.bars = {}
         row.left, row.right = {}, {}
         for i = 1, MAX_LINES do
             local l = NewText(row, "GameFontHighlightSmall")
@@ -91,7 +97,7 @@ local function BuildPricesPage(page)
             local row = rows[i]
             if not row then row = CreateRow(); rows[i] = row end
             local n = math.min(MAX_LINES, #it.vendors)
-            local h = 38 + n * LINE_H + 6
+            local h = 38 + n * LINE_H + 30
             row:SetHeight(h)
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
@@ -99,6 +105,23 @@ local function BuildPricesPage(page)
             row.name:SetText(it.name)
             local best = it.vendors[1]
             row.best:SetText(Coins(best.p))
+            row.market:SetText(ns.MarketText(it.id, best.p))
+            local points = best.history or { best.p }
+            local lo, hi = math.min(unpack(points)), math.max(unpack(points))
+            row.trend:SetText(L.HISTORY .. "  " .. Coins(points[1]) .. " > " .. Coins(best.p))
+            for j=1,math.max(#points,#row.bars) do
+                local bar = row.bars[j]
+                if not bar then
+                    bar = row:CreateTexture(nil, "ARTWORK")
+                    bar:SetPoint("BOTTOMRIGHT", -12 - (12-j)*8, 8)
+                    bar:SetColorTexture(.9,.68,.26,.95)
+                    row.bars[j] = bar
+                end
+                if points[j] then
+                    bar:SetSize(6, 4 + 16*(points[j]-lo)/math.max(1,hi-lo))
+                    bar:Show()
+                else bar:Hide() end
+            end
             for li = 1, MAX_LINES do
                 local e = it.vendors[li]
                 if li <= n and e then

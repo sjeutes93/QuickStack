@@ -129,7 +129,7 @@ local function BuildItemsPage(page)
         row:SetSize(PAGE_W - 4, ROW_H)
         Box(row)
 
-        row.icon = NewIcon(row, 32)
+        row.icon = NewIcon(row, 38)
         row.icon:SetPoint("TOPLEFT", 12, -10)
 
         row.name = NewText(row, "GameFontHighlight")
@@ -142,8 +142,8 @@ local function BuildItemsPage(page)
         row.owned:SetWidth(90)
 
         row.maxLabel = NewText(row, "GameFontHighlightSmall")
-        row.maxLabel:SetPoint("TOPLEFT", 150, -34)
-        row.maxLabel:SetWidth(100)
+        row.maxLabel:SetPoint("TOPLEFT", 157, -34)
+        row.maxLabel:SetWidth(119)
         row.maxLabel:SetWordWrap(false)
         row.maxLabel:SetText(L.MAX_PRICE)
         row.maxEdit = NewInput(row, 56, 20, false)
@@ -197,6 +197,7 @@ local function BuildItemsPage(page)
             local e = row.itemID and Items()[row.itemID]
             if not e then return end
             e.mode = (e.mode == "target") and "click" or "target"
+            if e.mode ~= "target" then e.auto = nil end
             SetModeText(row, e)
             ns.UpdateSupply()
             ns.RefreshPanel()
@@ -237,6 +238,7 @@ local function BuildItemsPage(page)
             end
         end
         table.sort(list, function(a, b)
+            if (not not a.e.favorite) ~= (not not b.e.favorite) then return a.e.favorite end
             if byNeed and a.need ~= b.need then return a.need > b.need end
             if a.e.name == b.e.name then return a.id < b.id end
             return a.e.name < b.e.name
@@ -251,7 +253,7 @@ local function BuildItemsPage(page)
             local amount = math.max(1, math.min(MAX_AMOUNT, it.e.amount or MAX_SLIDER))
             it.e.amount = amount
             row.icon:SetTexture(it.e.icon or QUESTION)
-            row.name:SetText(it.e.name)
+            row.name:SetText((it.e.favorite and "|cffffcc00* |r" or "") .. it.e.name)
             row.owned:SetText(string.format(L.IN_BAGS, CountItem(it.id)))
             row.maxEdit:SetText(FormatGold(it.e.maxPrice))
             SetRowAmount(row, amount)

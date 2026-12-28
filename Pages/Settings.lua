@@ -117,6 +117,7 @@ local function BuildSettingsPage(page)
     info:SetText(L.UNLISTED)
 
     ns.RefreshSettings = function()
+        ShowScale()
         for key, b in pairs(modButtons) do SetSelected(b, ns.DB.modifier == key) end
         c1:Refresh(); c2:Refresh(); c3:Refresh(); c4:Refresh(); c5:Refresh(); c6:Refresh(); c7:Refresh(); c8:Refresh(); c9:Refresh()
         confirmInput:SetText(tostring(ns.DB.confirmGold or 0))

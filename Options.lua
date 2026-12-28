@@ -82,3 +82,6 @@ end
 
 ns.CreateOptionsPanel = CreateOptionsPanel
 ns.OpenOptions = OpenOptions
+
+BINDING_NAME_QUICKSTACK_BUY = ns.L.BUY_ALL
+function QuickStack_Buy() ns.BuyAll() end

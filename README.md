@@ -4,9 +4,24 @@
 
 *Nachkaufen in Sekunden: Alt + Linksklick beim Händler kauft die Menge, die du pro Item einstellst.*
 
-## QuickStack 1.12
+## 1.13.0
 
-Use /qs to search your active list by name or ID. Click the sort or category button to cycle options. Filters only change the list view. Buy All covers the active profile and uses the displayed total. Change menu scale with the UI percentage button in Settings.
+- Open the cart with /qs cart. Prioritize favorites, skip individual items and turn past purchases into restock targets.
+- Set a gold limit per vendor visit. Automatic restocking is off by default. Enable it for individual targets to refill them when you open a vendor outside combat.
+- Compare vendor prices with Auctionator or TradeSkillMaster, review recent price changes and see estimated reputation discounts where available.
+- Plan stops using the lowest recorded price for each item. Check missing supplies and estimated costs from the minimap.
+- Try the compact vendor panel, dark theme and updated item icons. Assign Buy All in WoW's key bindings.
+- Link profiles to specializations and transfer settings and shopping lists between installations.
+
+### Shopping safely
+
+The visit limit applies to QuickStack purchases only. Set it to 0 for no limit. Review automatic targets before visiting a vendor after an import. Importing replaces matching profiles and can enable automatic purchases. Purchase history, price observations and statistics stay local.
+
+Routes use observations from the last 90 days. Stock and travel costs may change the best choice. Market data depends on your installed addons. The vendor's displayed price already reflects applicable discounts.
+
+### Managing your list
+
+Use /qs to search your active list by name or ID. Click the sort or category button to cycle options. Filters only change the list view. Buy All includes eligible items hidden by filters and respects cart exclusions and the remaining budget. Change menu scale with the UI percentage button in Settings.
 
 The minimap tooltip shows missing restock targets. Open a profession, select a recipe, enter a craft count and click Add reagents. If the profession window is unsupported, use the commands below.
 

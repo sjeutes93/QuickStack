@@ -48,6 +48,7 @@ local function ImportItems(text)
             e = { name = GetName(id), icon = GetIcon(id) }
             Items()[id] = e
         end
+        e.auto = nil
         e.amount = math.max(1, math.min(MAX_AMOUNT, amount))
         e.mode = (mode == "t") and "target" or "click"
         if version == "QS2;" then
@@ -96,7 +97,7 @@ local function BuildProfilesPage(page)
         local items = {}
         if copy then
             for id, e in pairs(Items()) do
-                items[id] = { name = e.name, icon = e.icon, amount = e.amount, mode = e.mode, maxPrice = e.maxPrice }
+                items[id] = { name = e.name, icon = e.icon, amount = e.amount, mode = e.mode, maxPrice = e.maxPrice, favorite = e.favorite, skip = e.skip }
             end
         end
         ns.DB.profiles[name] = { items = items }
@@ -119,6 +120,7 @@ local function BuildProfilesPage(page)
         local cur = ProfileName()
         if cur == "Default" then return end
         ns.DB.profiles[cur] = nil
+        for k,v in pairs(ns.DB.specs) do if v == cur then ns.DB.specs[k] = nil end end
         for key, n in pairs(ns.DB.chars) do
             if n == cur then ns.DB.chars[key] = nil end
         end
@@ -151,7 +153,9 @@ local function BuildProfilesPage(page)
         end
     end)
 
+    if ns.ConfigButtons then ns.ConfigButtons(page, edit) end
     ns.RefreshProfiles = function()
+        if ns.RefreshSpec then ns.RefreshSpec() end
         nameText:SetText(ProfileName())
         if ProfileName() == "Default" then del:Disable() else del:Enable() end
     end

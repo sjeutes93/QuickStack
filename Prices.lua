@@ -37,7 +37,14 @@ end
 local function RecordPrice(id, vendor, unitPrice, itemName)
     local t = ns.DB.prices[id]
     if not t then t = {}; ns.DB.prices[id] = t end
-    t[vendor.key] = { pos = vendor.pos, p = unitPrice, v = vendor.name, z = vendor.zone, t = vendor.seen, n = itemName }
+    local previous = t[vendor.key]
+    local history = previous and previous.history or {}
+    if previous and #history == 0 then history[1] = previous.p end
+    if history[#history] ~= unitPrice then
+        history[#history + 1] = unitPrice
+        if #history > 12 then table.remove(history, 1) end
+    end
+    t[vendor.key] = { history = history, pos = vendor.pos, p = unitPrice, v = vendor.name, z = vendor.zone, t = vendor.seen, n = itemName }
     local count = 0
     for _ in pairs(t) do count = count + 1 end
     while count > MAX_VENDORS_PER_ITEM do
@@ -65,6 +72,10 @@ local function ScanMerchant()
     if not ns.atMerchant or not ns.DB then return end
     local vendor = currentVendor or GetVendorInfo()
     if not vendor.pos and currentVendor then vendor.pos = ns.Location() end
+    if not vendor.seen and ns.ReputationHint then
+        local ok, rep = pcall(ns.ReputationHint)
+        if ok then vendor.rep = rep end
+    end
     vendor.seen = vendor.seen or time()
     currentVendor = vendor
     wipe(currentItems)
@@ -115,8 +126,8 @@ end
 -- Price table next to the vendor window ------------------------------
 local panel
 local panelRows = {}
-local PANEL_W = 350
-local PANEL_ROW_H = 48
+local PANEL_W = 390
+local PANEL_ROW_H = 64
 local MAX_PANEL_ROWS = 10
 
 local function BuildPanel()
@@ -128,6 +139,9 @@ local function BuildPanel()
     title:SetPoint("TOPLEFT", 22, -20)
     title:SetText(L.PANEL_TITLE)
     panel.title = title
+    panel.cart = NewButton(panel, L.CART, 113, 22)
+    panel.cart:SetPoint("TOPRIGHT", -20, -14)
+    panel.cart:SetScript("OnClick", ns.OpenCart)
     panel.tip = NewButton(panel, "", PANEL_W-40, 42)
     panel.tip:SetPoint("BOTTOMLEFT", 20, 46)
     panel.tip:SetScript("OnClick",function() ns.ShoppingCommand("way") end)
@@ -159,6 +173,8 @@ local function GetPanelRow(i)
     row.info:SetHeight(26)
     row.info:SetJustifyV("TOP")
     row.info:SetWordWrap(true)
+    row.market = NewText(row, "GameFontHighlightSmall")
+    row.market:SetPoint("TOPLEFT", 44, -44)
     panelRows[i] = row
     return row
 end
@@ -166,6 +182,7 @@ end
 local currentTip
 ns.RefreshPanel = function()
     if not ns.DB or not ns.atMerchant then return end
+    if ns.RefreshCart then ns.RefreshCart() end
     local tip = ns.RouteTip(currentVendor, currentItems)
     currentTip = tip
     if not (ns.DB.showPanel and MerchantFrame) then
@@ -178,6 +195,10 @@ ns.RefreshPanel = function()
         return
     end
     if not panel then BuildPanel() end
+    local dark = ns.DB.dark
+    panel:SetBackdropColor(dark and .045 or .78, dark and .065 or .68, dark and .09 or .58, .98)
+    panel.title:SetText(L.PANEL_TITLE .. (currentVendor.rep and ("  " .. currentVendor.rep) or ""))
+    local rowHeight = ns.DB.compact and 32 or PANEL_ROW_H
     local items = Items()
     local shown = math.min(#ids, MAX_PANEL_ROWS)
     local anyNeed = #order > 0
@@ -186,6 +207,15 @@ ns.RefreshPanel = function()
         local id = ids[i]
         local entry, unit, plan = items[id], currentItems[id], byId[id]
         local row = GetPanelRow(i)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -(44 + (i - 1) * rowHeight))
+        row:SetHeight(rowHeight - 4)
+        if ns.DB.compact then row.info:Hide(); row.market:Hide()
+        else
+            row.info:Show()
+            row.market:SetText(ns.MarketText(id, unit))
+            row.market:Show()
+        end
         row.icon:SetTexture(entry.icon or QUESTION)
         row.name:SetText(entry.name or ("Item " .. id))
         if entry.maxPrice and unit > entry.maxPrice then
@@ -206,7 +236,7 @@ ns.RefreshPanel = function()
         panel.tip:SetText((tip:gsub(" • ","\n",1)))
         panel.tip:Show()
     else panel.tip:Hide() end
-    panel:SetHeight((tip and 46 or 0) + 44 + shown * PANEL_ROW_H + 16 + (anyNeed and 30 or 0))
+    panel:SetHeight((tip and 46 or 0) + 44 + shown * rowHeight + 16 + (anyNeed and 30 or 0))
     if anyNeed then panel.buyAll:Show() else panel.buyAll:Hide() end
     panel:Show()
 end
@@ -225,7 +255,7 @@ local function CheaperHint()
     local found = {}
     for id, e in pairs(Items()) do
         local unit = currentItems[id]
-        if unit and Need(e, id) > 0 then
+        if unit and not e.skip and Need(e, id) > 0 then
             local best = BestElsewhere(id, currentVendor.key)
             if best then
                 local diff = (unit - best.p) / best.p * 100
