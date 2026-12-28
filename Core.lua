@@ -26,6 +26,7 @@ local defaults = {
     showMinimap = true,
     showPanel = true,
     minProfit = 0,
+    highCut = false,
     showTooltip = true,
     pricesMine = true,
     confirmGold = 0,

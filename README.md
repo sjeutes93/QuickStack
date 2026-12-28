@@ -4,14 +4,14 @@
 
 *Nachkaufen in Sekunden: Alt + Linksklick beim Händler kauft die Menge, die du pro Item einstellst.*
 
-## 1.14.0
+## 1.14.1
 
 - Spot up to three potential resales when you visit a vendor, even with an empty shopping list. Click a tip to compare that vendor's offers.
 - Open Trade opportunities with /qs ah to review vendors visited in the last 90 days. Set a minimum profit in gold per bundle.
-- Compare the bundle cost, estimated auction value, profit after a 5% fee and percentage return on cost. Check price age and the regional TSM sale rate where available.
+- Compare the bundle cost, estimated auction value, profit after the selected fee and percentage return on cost. Check price age and the regional TSM sale rate where available.
 - Buy one vendor bundle manually. QuickStack checks the offer again and respects your visit budget, price caps and confirmation threshold. Tips never trigger purchases or add items to your restock list.
 
-Use Auctionator with recent scan data or TradeSkillMaster with DBMarket. QuickStack uses Auctionator first. These estimates exclude lost deposits and assume a sale at the quoted price. An exclamation mark flags prices older than one day or of unknown age. Green indicates at least 30% return with recent data. Red flags old prices, a regional sale rate below 5% or a return below 10%. Other offers appear in amber. The regional sale rate describes past auctions across the region. Check your own auction house before buying.
+Use Auctionator with recent scan data or TradeSkillMaster with DBMarket. QuickStack uses Auctionator first. These estimates exclude lost deposits and assume a sale at the quoted price. An exclamation mark flags prices older than one day or of unknown age. Select the AH fee in /qs ah (5% by default or 15%). Tips show the auction price per item and profit per bundle after deducting the fee and purchase cost. Green requires at least 10% return, recent price data, known supply below 20 units and no low sale rate warning. QuickStack flags 20 or more units at the last recorded Auctionator daily peak as high supply. This fixed threshold cannot measure demand. Missing quantity data prevents a green tip. Offers are grouped by risk, then ranked by net profit. Red flags old prices, a regional sale rate below 5% or a return below 10%. Other offers appear in amber. The regional sale rate describes past auctions across the region. Check your own auction house before buying.
 
 Only coin offers with known, eligible binding types appear. Revisit vendors after updating to populate the list. Historical entries have no purchase button.
 
@@ -104,7 +104,7 @@ Open an [issue](https://github.com/sjeutes93/QuickStack/issues) and paste the re
 | `Options.lua` | Entry in the game options, key binding |
 | `Update.lua` | Update notice |
 | `Events.lua` | Events and slash commands |
-| `Bindings.xml` | Key binding to open the menu |
+| `Bindings.xml` | Key bindings for the menu and Buy All |
 | `.pkgmeta` | Settings for the CurseForge packager |
 | `.github/` | Release workflow, issue and pull request templates |
 

@@ -129,6 +129,7 @@ local panel
 local panelRows = {}
 local PANEL_W = 390
 local PANEL_ROW_H = 64
+local DEAL_HEIGHT = 70
 local MAX_PANEL_ROWS = 10
 
 local function BuildPanel()
@@ -145,9 +146,9 @@ local function BuildPanel()
     panel.cart:SetScript("OnClick", ns.OpenCart)
     panel.deals = {}
     for i=1,3 do
-        local b = NewButton(panel, "", PANEL_W-40, 24)
+        local b = NewButton(panel, "", PANEL_W-40, DEAL_HEIGHT-2)
         b:SetNormalFontObject("GameFontNormalSmall")
-        b:SetPoint("TOPLEFT", 20, -44-(i-1)*25)
+        b:SetPoint("TOPLEFT", 20, -44-(i-1)*DEAL_HEIGHT)
         b:SetScript("OnClick", function() ns.OpenDeals(true) end)
         panel.deals[i] = b
     end
@@ -214,12 +215,11 @@ ns.RefreshPanel = function()
     for i,b in ipairs(panel.deals) do
         local d = deals[i]
         if d then
-            local warn = (not d.q.age or d.q.age > 1) and "!" or ""
-            b:SetText("AH"..warn.."  "..d.offer.n.."  "..ns.DealTitle(d))
+            b:SetText(ns.DealSummary(d))
             b:Show()
         else b:Hide() end
     end
-    local shown = math.min(#ids, MAX_PANEL_ROWS - math.ceil(count*25/rowHeight))
+    local shown = math.min(#ids, MAX_PANEL_ROWS - math.ceil(count*DEAL_HEIGHT/rowHeight))
     local anyNeed = #order > 0
     panel.total:SetText(anyNeed and (L.TOTAL .. " " .. Coins(total)) or "")
     for i = 1, shown do
@@ -227,7 +227,7 @@ ns.RefreshPanel = function()
         local entry, unit, plan = items[id], currentItems[id], byId[id]
         local row = GetPanelRow(i)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -(44 + count*25 + (i - 1) * rowHeight))
+        row:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -(44 + count*DEAL_HEIGHT + (i - 1) * rowHeight))
         row:SetHeight(rowHeight - 4)
         if ns.DB.compact then row.info:Hide(); row.market:Hide()
         else
@@ -255,7 +255,7 @@ ns.RefreshPanel = function()
         panel.tip:SetText((tip:gsub(" • ","\n",1)))
         panel.tip:Show()
     else panel.tip:Hide() end
-    panel:SetHeight((tip and 46 or 0) + 44 + count*25 + shown * rowHeight + 16 + (anyNeed and 30 or 0))
+    panel:SetHeight((tip and 46 or 0) + 44 + count*DEAL_HEIGHT + shown * rowHeight + 16 + (anyNeed and 30 or 0))
     if anyNeed then panel.buyAll:Show() else panel.buyAll:Hide() end
     panel:Show()
 end

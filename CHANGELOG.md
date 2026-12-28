@@ -1,3 +1,10 @@
+## 1.14.1
+
+- Vendor tips now show quantity, purchase cost, auction price per item, fee and estimated net profit per bundle. Select 5% or 15% in /qs ah.
+- Review lower-risk offers first. QuickStack warns when Auctionator's latest daily peak reaches 20 units. Unknown supply prevents a green recommendation. Supply alone cannot predict sales.
+- Recheck the fee and risk rating before a manual purchase.
+- Fix the duplicate QuickStack key binding header while keeping both shortcuts.
+
 ## 1.14.0
 
 - Spot up to three potential resales when you visit a vendor, even with an empty shopping list. Click a tip to compare that vendor's offers.

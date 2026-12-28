@@ -1,7 +1,7 @@
 -- Portable settings and profiles. Never evaluate imported text.
 local _, ns = ...
 local flags = {"autoAdd","showMinimap","showPanel","showTooltip","pricesMine","notifyUpdate",
-    "debug","countBank","checkBags","hintCheaper","compact","dark"}
+    "debug","countBank","checkBags","hintCheaper","compact","dark","highCut"}
 local function encode(s)
     return (s:gsub(".",function(c) return string.format("%02x",string.byte(c)) end))
 end
@@ -45,6 +45,7 @@ local function parse(text)
     end
     local bits,mod,budget,confirm,scale,sort,angle,active = header:match(
         "^QSC1:([01]+):(%a+):(%d+):(%d+):(%d+):(%a+):(%d+):(%x+)$")
+    if #bits == #flags-1 then bits=bits.."0" end
     assert(#bits == #flags and (mod=="alt" or mod=="ctrl" or mod=="shift"))
     assert(sort=="name" or sort=="spent")
     local d = {minProfit=number(minimum,0,99999),modifier=mod,budget=number(budget,0,99999),confirmGold=number(confirm,0,99999),

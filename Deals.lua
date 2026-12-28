@@ -6,6 +6,16 @@ local function optional(fn, ...)
     if ok and type(n) == "number" and n >= 0 and n < math.huge then return n end
 end
 
+-- Auctionator's latest history row stores a daily peak, not live supply.
+local function supply(id)
+    local db = Auctionator and Auctionator.Database
+    if not db or not db.GetPriceHistory then return end
+    local ok, rows = pcall(db.GetPriceHistory, db, tostring(id))
+    local row = ok and type(rows) == "table" and rows[1]
+    local n = type(row) == "table" and row.available
+    if type(n) == "number" and n >= 1 and n < math.huge then return n end
+end
+
 local function quote(id)
     local price, source = ns.Market(id)
     if not price or not (price > 0 and price < math.huge) then return end
@@ -16,24 +26,36 @@ local function quote(id)
     local rate = optional(TSM_API and TSM_API.GetCustomPriceValue, "1000 * dbregionsalerate", "i:" .. id)
     if rate then rate = rate / 1000 end
     if rate and rate > 1 then rate = nil end
-    return {price=price, source=source, age=age, rate=rate}
+    return {price=price, source=source, age=age, rate=rate,
+        peak=source == "Auctionator" and supply(id) or nil}
 end
 
 local function deal(id, key, e, q)
     if not q or not e.trade or not e.bundle then return end
     local cost = math.floor(e.p * e.bundle + .5)
     local gross = q.price * e.bundle
-    local profit = math.floor(gross * .95) - cost
+    -- Round the estimated cut up to a whole copper.
+    local cut = ns.DB.highCut and 15 or 5
+    local fee = math.ceil(gross / 20 * (cut == 15 and 3 or 1))
+    local profit = gross - fee - cost
     if cost <= 0 or profit <= 0 or profit < (ns.DB.minProfit or 0) * 10000 then return end
     local pct = profit / cost * 100
-    local color = "|cffffcc44"
-    if (q.age and q.age > 1) or (q.rate and q.rate < .05) or pct < 10 then
-        color = "|cffff7766"
-    elseif q.age and pct >= 30 then color = "|cff62ee95" end
-    return {id=id, key=key, offer=e, q=q, cost=cost, gross=gross, profit=profit, pct=pct, color=color}
+    local rank,reason,color = 2,L.AGE_UNKNOWN,"|cffffcc44"
+    if q.peak and q.peak >= 20 then
+        rank,reason,color = 3,L.CROWDED,"|cffff7766"
+    elseif (q.age and q.age > 1) or (q.rate and q.rate < .05) or pct < 10 then
+        rank,color = 3,"|cffff7766"
+        reason = q.age and q.age > 1 and L.OLD_QUOTE or (q.rate and q.rate < .05 and L.SLOW_SALE or L.LOW_RETURN)
+    elseif q.age and not q.peak then
+        reason = L.NO_SUPPLY
+    elseif q.age then
+        rank,reason,color = 1,L.BUY_TIP,"|cff62ee95"
+    end
+    return {id=id, key=key, offer=e, q=q, cost=cost, gross=gross, fee=fee, cut=cut, rank=rank, reason=reason, profit=profit, pct=pct, color=color}
 end
 
 local function higher(a,b)
+    if a.rank ~= b.rank then return a.rank < b.rank end
     if a.profit ~= b.profit then return a.profit > b.profit end
     if a.id ~= b.id then return a.id < b.id end
     return tostring(a.key) < tostring(b.key)
@@ -103,7 +125,7 @@ function ns.ValidDeal(d)
     local _, price, bundle, stock, extended, allowed = ns.GetItemData(index)
     if extended or allowed == false or stock == 0 or price ~= d.cost or (bundle or 1) ~= d.offer.bundle then return end
     local now = deal(d.id,d.key,d.offer,quote(d.id))
-    if now and now.profit >= d.profit then return index end
+    if now and now.cut == d.cut and now.rank <= d.rank and now.profit >= d.profit then return index end
 end
 
 local function ageText(q)
@@ -112,7 +134,17 @@ local function ageText(q)
 end
 
 function ns.DealTitle(d)
-    return d.color .. "+" .. coins(d.profit) .. string.format(" (%.0f%%)|r",d.pct)
+    return d.color .. L.NET_GAIN .. " +" .. coins(d.profit) .. string.format(" (%.0f%%)|r",d.pct)
+end
+
+local function signal(d)
+    return d.color .. d.reason .. (d.q.peak and (" · " .. L.PEAK .. " " .. d.q.peak) or "") .. "|r"
+end
+
+function ns.DealSummary(d)
+    return d.offer.bundle .. " × " .. d.offer.n .. "\n" .. signal(d)
+        .. "\n" .. L.BUY_COST .. " " .. coins(d.cost) .. "    " .. L.AH_CUT .. " " .. d.cut .. "%  " .. coins(d.fee)
+        .. "\n" .. L.AH_UNIT .. " " .. coins(d.q.price) .. "    " .. ns.DealTitle(d)
 end
 
 function ns.BuildDeals(page)
@@ -134,24 +166,32 @@ function ns.BuildDeals(page)
     local input=ns.NewInput(page,72,22,true)
     input:SetPoint("TOPRIGHT",-8,-1)
     input:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
-    label(page,0,-32,550):SetText(L.DEAL_NOTE)
+    local function recalculate()
+        if ns.atMerchant then ns.ScanDeals(ns.GetCurrentVendor()); ns.RefreshPanel() else ns.RefreshDeals() end
+    end
+    local cutButton=button(page,0,-29,150,"",function()
+        ns.DB.highCut=not ns.DB.highCut
+        recalculate()
+    end)
+    label(page,159,-34,390):SetText(L.DEAL_NOTE)
     local empty=label(page,0,-100,550)
     empty:SetText(L.NO_DEALS)
     local rows, n, list = {}, 1, {}
     local number=label(page,252,-473,90)
     local function render()
-        local pages=math.max(1,math.ceil(#list/6))
+        local pages=math.max(1,math.ceil(#list/4))
         n=math.max(1,math.min(pages,n))
         number:SetText(n.." / "..pages)
         if #list==0 then empty:Show() else empty:Hide() end
         for i,r in ipairs(rows) do
-            local d=list[(n-1)*6+i]
+            local d=list[(n-1)*4+i]
             r.d=d
             if d then
                 local e,q=d.offer,d.q
                 r.item:SetText(e.bundle.." × "..e.n)
                 r.net:SetText(ns.DealTitle(d))
-                r.prices:SetText(coins(d.cost).."  →  "..coins(d.gross).."   "..q.source.."  "..ageText(q)
+                r.prices:SetText(L.BUY_COST.." "..coins(d.cost).."    "..L.AH_TOTAL.." "..coins(d.gross).."    "..L.AH_CUT.." "..d.cut.."%  "..coins(d.fee))
+                r.source:SetText(L.AH_UNIT.." "..coins(q.price).."   "..signal(d).."   "..q.source.."  "..ageText(q)
                     .. (q.rate and ("   "..L.RATE..string.format(" %.1f%%",100*q.rate)) or ""))
                 r.vendor:SetText(e.v.."  "..(e.z or "").."  ·  "..math.floor((time()-e.t)/86400).."d")
                 local here=ns.GetCurrentVendor()
@@ -160,15 +200,16 @@ function ns.BuildDeals(page)
             else r:Hide() end
         end
     end
-    for i=1,6 do
+    for i=1,4 do
         local r=CreateFrame("Frame",nil,page)
-        r:SetSize(550,64)
-        r:SetPoint("TOPLEFT",0,-54-(i-1)*68)
+        r:SetSize(550,95)
+        r:SetPoint("TOPLEFT",0,-65-(i-1)*99)
         r.item=label(r,5,-2,270,"GameFontNormal")
         r.net=label(r,280,-2,265)
         r.prices=label(r,5,-22,540)
-        r.vendor=label(r,5,-42,390)
-        r.buy=button(r,400,-38,145,L.BUY_PACK,function()
+        r.source=label(r,5,-42,540)
+        r.vendor=label(r,5,-65,390)
+        r.buy=button(r,400,-60,145,L.BUY_PACK,function()
             if r.d and r.d == r.pressed then ns.BuyDeal(r.d) end
             r.pressed = nil
         end)
@@ -183,6 +224,7 @@ function ns.BuildDeals(page)
         if here ~= nil then currentOnly, n = here, 1 end
         if not ns.atMerchant or not ns.GetCurrentVendor() then currentOnly = false end
         if not input.HasFocus or not input:HasFocus() then input:SetText(tostring(ns.DB.minProfit or 0)) end
+        cutButton:SetText(L.AH_CUT.." "..(ns.DB.highCut and 15 or 5).."%")
         heading:SetText(currentOnly and ns.GetCurrentVendor().name or L.DEALS)
         list=history(currentOnly)
         render()
@@ -190,6 +232,6 @@ function ns.BuildDeals(page)
     input:SetScript("OnEditFocusLost",function(self)
         ns.DB.minProfit=math.min(99999,tonumber(self:GetText()) or 0)
         n=1
-        if ns.atMerchant then ns.ScanDeals(ns.GetCurrentVendor()); ns.RefreshPanel() else ns.RefreshDeals() end
+        recalculate()
     end)
 end
