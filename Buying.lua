@@ -57,7 +57,7 @@ local function Advance()
     if (queue.batch and entry and entry.skip) or not ns.atMerchant or not name or purchasable == false or extended or price ~= plan.price
         or (bundle or 1) ~= plan.bundle or not link or tonumber(link:match("item:(%d+)")) ~= plan.id
         or Funds() < cost or (stock and stock >= 0 and stock * plan.bundle < amount)
-        or (entry and (Need(entry, plan.id) < amount or (entry.maxPrice and price > entry.maxPrice * plan.bundle)))
+        or (entry and ((not plan.deal and Need(entry, plan.id) < amount) or (entry.maxPrice and price > entry.maxPrice * plan.bundle)))
         or (plan.listed and entry ~= plan.listed) then return StopQueue() end
     local request = { id = plan.id, name = name, amount = amount, cost = cost,
         before = ns.BagCount(plan.id), money = GetMoney() }
@@ -144,7 +144,7 @@ end
 
 -- Works out what to buy for one vendor slot. Returns a plan table, or nil plus a reason
 -- ("have", "gold", "price", "bags"). "quiet" suppresses chat messages (used by "Buy all").
-local function Plan(index, moneyLeft, quiet, autoAdd, bags, expectedID)
+local function Plan(index, moneyLeft, quiet, autoAdd, bags, expectedID, resale)
     local name, price, bundleSize, numAvailable, hasExtendedCost, purchasable = GetItemData(index)
     if not name then return end
     if hasExtendedCost or not price or price <= 0 then
@@ -178,7 +178,9 @@ local function Plan(index, moneyLeft, quiet, autoAdd, bags, expectedID)
     end
 
     local amount
-    if entry then
+    if resale then
+        amount = bundleSize
+    elseif entry then
         local have
         amount, have = Need(entry, id)
         if amount < 1 then
@@ -249,7 +251,8 @@ ValidatePurchase = function(order)
     local money, bags = Funds(), NewBagBudget()
     for _, old in ipairs(order.batch or { order }) do
         if order.batch and (not Items()[old.id] or Items()[old.id].skip) then return false end
-        local plan = Plan(old.index, money, true, false, bags)
+        if old.deal and ns.ValidDeal(old.deal) ~= old.index then return false end
+        local plan = Plan(old.index, money, true, false, bags, old.id, old.deal)
         if not plan or plan.listed ~= old.listed or not old.id or plan.id ~= old.id or plan.amount ~= old.amount
             or plan.cost ~= old.cost then return false end
         money = money - plan.cost
@@ -261,11 +264,12 @@ local function NeedsConfirm(cost)
     return (ns.DB.confirmGold or 0) > 0 and cost >= ns.DB.confirmGold * 10000 and StaticPopup_Show
 end
 
-local function BuyStack(index)
+local function BuyStack(index, deal)
     if queue or pending then return end
     ns.InvalidateBags()
-    local plan = Plan(index, Funds(), false, true, NewBagBudget())
+    local plan = Plan(index, Funds(), false, not deal, NewBagBudget(), deal and deal.id, deal)
     if not plan then return end
+    plan.deal = deal
     if NeedsConfirm(plan.cost) then
         ns.CancelPurchase()
         pending = plan
@@ -352,6 +356,11 @@ local function HookButtons()
             btn.quickStackHooked = true
         end
     end
+end
+
+function ns.BuyDeal(deal)
+    local index = ns.ValidDeal(deal)
+    if index then BuyStack(index, deal) else Print(L.CHANGED_DEAL) end
 end
 
 ns.GetItemData = GetItemData

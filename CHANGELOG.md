@@ -1,3 +1,10 @@
+## 1.14.0
+
+- Spot up to three potential resales when you visit a vendor, even with an empty shopping list. Click a tip to compare that vendor's offers.
+- Open Trade opportunities with /qs ah to review vendors visited in the last 90 days. Set a minimum profit in gold per bundle.
+- Compare the bundle cost, estimated auction value, profit after a 5% fee and percentage return on cost. Check price age and the regional TSM sale rate where available.
+- Buy one vendor bundle manually. QuickStack checks the offer again and respects your visit budget, price caps and confirmation threshold. Tips never trigger purchases or add items to your restock list.
+
 ## 1.13.0
 
 - Open the cart with /qs cart. Prioritize favorites, skip individual items and turn past purchases into restock targets.

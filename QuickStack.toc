@@ -24,6 +24,7 @@ Prices.lua
 Stats.lua
 Launcher.lua
 Planner.lua
+Deals.lua
 Config.lua
 Menu.lua
 Pages\Items.lua

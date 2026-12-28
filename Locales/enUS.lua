@@ -4,6 +4,14 @@ local _, ns = ...
 ns.locales = ns.locales or {}
 
 ns.locales.enUS = {
+    DEALS = "Trade opportunities",
+    MIN_PROFIT = "Minimum profit per bundle (gold)",
+    DEAL_NOTE = "Cost → AH • Profit after 5% fee • ! Price old or age unknown",
+    NO_DEALS = "No matches. Check Auctionator or TSM, minimum profit and vendor data.",
+    AGE_UNKNOWN = "! Age unknown",
+    RATE = "Region",
+    BUY_PACK = "Buy 1 bundle",
+    CHANGED_DEAL = "Offer changed. Please check again.",
     TOTAL = "Total",
     SEARCH = "Name or item ID",
     ALL_ITEMS = "All items",

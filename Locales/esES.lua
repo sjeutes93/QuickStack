@@ -4,6 +4,14 @@ local _, ns = ...
 ns.locales = ns.locales or {}
 
 ns.locales.esES = {
+    DEALS = "Oportunidades",
+    MIN_PROFIT = "Beneficio mínimo por lote (oro)",
+    DEAL_NOTE = "Compra → Subasta • Beneficio tras 5 % de comisión • ! Precio antiguo o sin fecha",
+    NO_DEALS = "Sin resultados. Revisa Auctionator o TSM, el mínimo y los datos del vendedor.",
+    AGE_UNKNOWN = "! Sin fecha",
+    RATE = "Región",
+    BUY_PACK = "Comprar 1 lote",
+    CHANGED_DEAL = "Oferta modificada. Revisa el precio.",
     TOTAL = "Total",
     SEARCH = "Nombre o ID",
     ALL_ITEMS = "Todos los objetos",

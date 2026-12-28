@@ -16,7 +16,7 @@ function ns.ExportConfig()
     for _,k in ipairs(flags) do bits = bits .. (d[k] and "1" or "0") end
     local out = {table.concat({"QSC1",bits,d.modifier,d.budget,d.confirmGold,
         math.floor((d.menuScale or 1)*100+.5),d.statsSort,math.floor(d.minimapAngle%360),
-        encode(ns.ProfileName())},":")}
+        encode(ns.ProfileName()),d.minProfit or 0},":")}
     for _,name in ipairs(ns.SortedProfileNames()) do
         out[#out+1] = "P:" .. encode(name)
         for id,e in pairs(d.profiles[name].items) do
@@ -39,11 +39,15 @@ end
 local function parse(text)
     assert(#text < 500000)
     local header,body = text:match("^%s*([^;]+);(.+);END%s*$")
+    local minimum = "0"
+    if select(2,header:gsub(":","")) == 9 then
+        header,minimum = header:match("^(.*):(%d+)$")
+    end
     local bits,mod,budget,confirm,scale,sort,angle,active = header:match(
         "^QSC1:([01]+):(%a+):(%d+):(%d+):(%d+):(%a+):(%d+):(%x+)$")
     assert(#bits == #flags and (mod=="alt" or mod=="ctrl" or mod=="shift"))
     assert(sort=="name" or sort=="spent")
-    local d = {modifier=mod,budget=number(budget,0,99999),confirmGold=number(confirm,0,99999),
+    local d = {minProfit=number(minimum,0,99999),modifier=mod,budget=number(budget,0,99999),confirmGold=number(confirm,0,99999),
         menuScale=number(scale,70,120)/100,statsSort=sort,minimapAngle=number(angle,0,359)}
     for i,k in ipairs(flags) do d[k] = bits:sub(i,i)=="1" end
     local profiles, specs, items = {}, {}

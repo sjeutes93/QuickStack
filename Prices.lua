@@ -94,6 +94,7 @@ local function ScanMerchant()
             end
         end
     end
+    if ns.ScanDeals then ns.ScanDeals(vendor) end
 end
 
 local function BestElsewhere(id, hereKey)
@@ -142,6 +143,14 @@ local function BuildPanel()
     panel.cart = NewButton(panel, L.CART, 113, 22)
     panel.cart:SetPoint("TOPRIGHT", -20, -14)
     panel.cart:SetScript("OnClick", ns.OpenCart)
+    panel.deals = {}
+    for i=1,3 do
+        local b = NewButton(panel, "", PANEL_W-40, 24)
+        b:SetNormalFontObject("GameFontNormalSmall")
+        b:SetPoint("TOPLEFT", 20, -44-(i-1)*25)
+        b:SetScript("OnClick", function() ns.OpenDeals(true) end)
+        panel.deals[i] = b
+    end
     panel.tip = NewButton(panel, "", PANEL_W-40, 42)
     panel.tip:SetPoint("BOTTOMLEFT", 20, 46)
     panel.tip:SetScript("OnClick",function() ns.ShoppingCommand("way") end)
@@ -190,7 +199,9 @@ ns.RefreshPanel = function()
         return
     end
     local order, total, _, ids, byId = ns.BuildOrder()
-    if #ids == 0 then
+    local deals = currentVendor and currentVendor.deals or {}
+    local count = math.min(3,#deals)
+    if #ids == 0 and count == 0 then
         if panel then panel:Hide() end
         return
     end
@@ -200,7 +211,15 @@ ns.RefreshPanel = function()
     panel.title:SetText(L.PANEL_TITLE .. (currentVendor.rep and ("  " .. currentVendor.rep) or ""))
     local rowHeight = ns.DB.compact and 32 or PANEL_ROW_H
     local items = Items()
-    local shown = math.min(#ids, MAX_PANEL_ROWS)
+    for i,b in ipairs(panel.deals) do
+        local d = deals[i]
+        if d then
+            local warn = (not d.q.age or d.q.age > 1) and "!" or ""
+            b:SetText("AH"..warn.."  "..d.offer.n.."  "..ns.DealTitle(d))
+            b:Show()
+        else b:Hide() end
+    end
+    local shown = math.min(#ids, MAX_PANEL_ROWS - math.ceil(count*25/rowHeight))
     local anyNeed = #order > 0
     panel.total:SetText(anyNeed and (L.TOTAL .. " " .. Coins(total)) or "")
     for i = 1, shown do
@@ -208,7 +227,7 @@ ns.RefreshPanel = function()
         local entry, unit, plan = items[id], currentItems[id], byId[id]
         local row = GetPanelRow(i)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -(44 + (i - 1) * rowHeight))
+        row:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -(44 + count*25 + (i - 1) * rowHeight))
         row:SetHeight(rowHeight - 4)
         if ns.DB.compact then row.info:Hide(); row.market:Hide()
         else
@@ -236,7 +255,7 @@ ns.RefreshPanel = function()
         panel.tip:SetText((tip:gsub(" • ","\n",1)))
         panel.tip:Show()
     else panel.tip:Hide() end
-    panel:SetHeight((tip and 46 or 0) + 44 + shown * rowHeight + 16 + (anyNeed and 30 or 0))
+    panel:SetHeight((tip and 46 or 0) + 44 + count*25 + shown * rowHeight + 16 + (anyNeed and 30 or 0))
     if anyNeed then panel.buyAll:Show() else panel.buyAll:Hide() end
     panel:Show()
 end
@@ -324,6 +343,7 @@ local function OnMerchantClosed()
     currentVendor, currentTip = nil, nil
     wipe(currentItems)
     wipe(currentIndex)
+    if ns.RefreshDeals then ns.RefreshDeals() end
     if panel then panel:Hide() end
 end
 

@@ -43,6 +43,7 @@ pcall(frame.RegisterEvent, frame, "PLAYER_SPECIALIZATION_CHANGED")
 pcall(frame.RegisterEvent, frame, "ACTIVE_TALENT_GROUP_CHANGED")
 frame:RegisterEvent("MERCHANT_SHOW")
 frame:RegisterEvent("MERCHANT_UPDATE")
+frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 frame:RegisterEvent("MERCHANT_CLOSED")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("PLAYER_MONEY")
@@ -105,7 +106,11 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         CheaperHint()
         if not (InCombatLockdown and InCombatLockdown()) then ns.BuyAll(true) end
         if ns.menu and ns.menu:IsShown() and ns.menu.currentTab == "prices" then ns.RefreshPrices() end
-    elseif event == "MERCHANT_UPDATE" then
+    elseif event == "MERCHANT_UPDATE" or event == "GET_ITEM_INFO_RECEIVED" then
+        if event == "GET_ITEM_INFO_RECEIVED" then
+            local vendor = ns.GetCurrentVendor()
+            if not arg2 or not vendor or not vendor.waiting or not vendor.waiting[arg1] then return end
+        end
         if ns.atMerchant and not scheduled then
             scheduled = true
             if C_Timer and C_Timer.After then C_Timer.After(0.1, UpdateMerchant) else UpdateMerchant() end
@@ -145,6 +150,7 @@ end)
 SLASH_QUICKSTACK1 = "/qs"
 SLASH_QUICKSTACK2 = "/quickstack"
 SlashCmdList["QUICKSTACK"] = function(msg)
+    if msg and msg:lower() == "ah" then ns.OpenDeals(); return end
     if msg and (msg:lower() == "cart" or msg:lower() == "warenkorb") then ns.OpenCart(); return end
     if ns.ShoppingCommand((msg or ""):lower()) then return end
     msg = (msg or ""):lower():gsub("%s+", "")

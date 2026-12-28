@@ -10,12 +10,13 @@ local SetSelected = ns.SetSelected
 local pages, tabs = {}, {}
 local PAGE_W = 552
 
-local function ShowTab(key)
+local function ShowTab(key, here)
     for k, page in pairs(pages) do
         if k == key then page:Show() else page:Hide() end
     end
     for k, tab in pairs(tabs) do SetSelected(tab, k == key) end
     ns.menu.currentTab = key
+    if key == "deals" then ns.RefreshDeals(here == true) end
     if key == "cart" then ns.RefreshCart() end
     if key == "items" and ns.RefreshItems then ns.RefreshItems() end
     if key == "prices" and ns.RefreshPrices then ns.RefreshPrices() end
@@ -98,6 +99,15 @@ local function BuildMenu()
     pages.cart:SetPoint("BOTTOMRIGHT", -24, 28)
     pages.cart:Hide()
     ns.BuildCartPage(pages.cart)
+    local deals = NewButton(ns.menu, L.DEALS, 138, 23)
+    deals:SetPoint("TOPRIGHT", -36, -23)
+    deals:SetScript("OnClick", function() ShowTab("deals") end)
+    tabs.deals = deals
+    pages.deals = CreateFrame("Frame", nil, ns.menu)
+    pages.deals:SetPoint("TOPLEFT", 24, -92)
+    pages.deals:SetPoint("BOTTOMRIGHT", -24, 28)
+    pages.deals:Hide()
+    ns.BuildDeals(pages.deals)
     ns.BuildItemsPage(pages.items)
     ns.BuildPricesPage(pages.prices)
     ns.BuildStatsPage(pages.stats)
@@ -115,6 +125,12 @@ ns.ToggleMenu = function()
         ns.menu:Show()
         ShowTab(ns.menu.currentTab or "items")
     end
+end
+
+function ns.OpenDeals(here)
+    BuildMenu()
+    ns.menu:Show()
+    ShowTab("deals", here)
 end
 
 function ns.OpenCart()

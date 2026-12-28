@@ -4,6 +4,14 @@ local _, ns = ...
 ns.locales = ns.locales or {}
 
 ns.locales.frFR = {
+    DEALS = "Bonnes affaires",
+    MIN_PROFIT = "Gain minimum par lot (or)",
+    DEAL_NOTE = "Achat → HV • Gain après 5 % de frais • ! Prix ancien ou non daté",
+    NO_DEALS = "Aucun résultat. Vérifiez Auctionator ou TSM, le seuil et les prix des marchands.",
+    AGE_UNKNOWN = "! Date inconnue",
+    RATE = "Région",
+    BUY_PACK = "Acheter 1 lot",
+    CHANGED_DEAL = "Offre modifiée. Vérifiez le prix.",
     TOTAL = "Total",
     SEARCH = "Nom ou ID",
     ALL_ITEMS = "Tous les objets",

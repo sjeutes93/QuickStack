@@ -25,6 +25,7 @@ local defaults = {
     budget = 0, compact = false, dark = false, specs = {},
     showMinimap = true,
     showPanel = true,
+    minProfit = 0,
     showTooltip = true,
     pricesMine = true,
     confirmGold = 0,

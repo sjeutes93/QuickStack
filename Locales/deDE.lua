@@ -4,6 +4,14 @@ local _, ns = ...
 ns.locales = ns.locales or {}
 
 ns.locales.deDE = {
+    DEALS = "Handelschancen",
+    MIN_PROFIT = "Mindestgewinn pro Paket (Gold)",
+    DEAL_NOTE = "Einkauf → AH • Gewinn nach 5 % Gebühr • ! Preis alt oder Alter unbekannt",
+    NO_DEALS = "Keine Treffer. Prüfe Auctionator oder TSM, Mindestgewinn und Händlerdaten.",
+    AGE_UNKNOWN = "! Alter unbekannt",
+    RATE = "Region",
+    BUY_PACK = "1 Paket kaufen",
+    CHANGED_DEAL = "Angebot geändert. Bitte erneut prüfen.",
     TOTAL = "Gesamt",
     SEARCH = "Name oder Item-ID",
     ALL_ITEMS = "Alle Items",
