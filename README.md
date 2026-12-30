@@ -4,6 +4,13 @@
 
 *Nachkaufen in Sekunden: Alt + Linksklick beim Händler kauft die Menge, die du pro Item einstellst.*
 
+## 1.15.0
+
+- Works with Retail 12.1.7 and WoW Forever.
+- Restock reminder at login for "top up" items below their target (can be switched off).
+- Add reagents picks the lowest quality tier on Retail without an extra command.
+- Fixes for vendors that list an item twice, the reagent bag, statistics and blocked confirmations. See [CHANGELOG.md](CHANGELOG.md).
+
 ## 1.14.1
 
 - Spot up to three potential resales when you visit a vendor, even with an empty shopping list. Click a tip to compare that vendor's offers.
@@ -72,6 +79,10 @@ The queue buys complete bundles for coins only. It stops after four seconds with
 | Command | Description |
 |---|---|
 | `/qs` | Open or close the menu |
+| `/qs cart` | Open the cart |
+| `/qs ah` | Open the trade opportunities |
+| `/qs way` | Waypoint to the cheaper vendor of the last tip |
+| `/qs recipe 20 12345` | Add the reagents for 20 crafts (Retail: with the recipe ID) |
 | `/qs options` | Open the game's options entry |
 | `/qs alt` / `ctrl` / `shift` | Set the modifier key |
 

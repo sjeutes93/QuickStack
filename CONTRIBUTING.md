@@ -46,3 +46,6 @@ Other locale codes: `itIT`, `ptBR`, `koKR`, `zhCN`, `zhTW`.
 | `Events.lua` | events and slash commands |
 
 Files share data through the `ns` table (the second value every file receives with `local ADDON, ns = ...`).
+
+## Tests
+Run `./tests/run.sh` before you send a pull request. It needs Lua 5.1 or newer and checks the syntax, the translations and the buying logic against a mock of the WoW API. GitHub runs the same tests on every push. They do not replace a short test in the game.

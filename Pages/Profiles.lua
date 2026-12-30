@@ -91,7 +91,7 @@ local function BuildProfilesPage(page)
     nameInput:SetMaxLetters(24)
 
     local function CreateProfile(copy)
-        local name = (nameInput:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local name = (nameInput:GetText() or ""):gsub("[%c|]", ""):gsub("^%s+", ""):gsub("%s+$", "")
         if name == "" then return end
         if ns.DB.profiles[name] then Print(L.PROFILE_EXISTS) return end
         local items = {}

@@ -1,4 +1,4 @@
-## Interface: 16001, 120000, 110107, 50500, 40402, 11508, 11507, 11506
+## Interface: 16001, 120107, 50504, 11509
 ## Title: QuickStack
 ## Title-deDE: QuickStack
 ## Notes: Alt + Left-click to buy a set amount or restock to a target.

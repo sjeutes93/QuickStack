@@ -1,7 +1,7 @@
 -- Portable settings and profiles. Never evaluate imported text.
 local _, ns = ...
 local flags = {"autoAdd","showMinimap","showPanel","showTooltip","pricesMine","notifyUpdate",
-    "debug","countBank","checkBags","hintCheaper","compact","dark","highCut"}
+    "debug","countBank","checkBags","hintCheaper","compact","dark","highCut","remindRestock"}
 local function encode(s)
     return (s:gsub(".",function(c) return string.format("%02x",string.byte(c)) end))
 end
@@ -15,7 +15,7 @@ function ns.ExportConfig()
     local d, bits = ns.DB, ""
     for _,k in ipairs(flags) do bits = bits .. (d[k] and "1" or "0") end
     local out = {table.concat({"QSC1",bits,d.modifier,d.budget,d.confirmGold,
-        math.floor((d.menuScale or 1)*100+.5),d.statsSort,math.floor(d.minimapAngle%360),
+        math.floor((d.menuScale or 1)*100+.5),d.statsSort,math.floor((d.minimap and d.minimap.minimapPos or d.minimapAngle)%360),
         encode(ns.ProfileName()),d.minProfit or 0},":")}
     for _,name in ipairs(ns.SortedProfileNames()) do
         out[#out+1] = "P:" .. encode(name)
@@ -45,7 +45,9 @@ local function parse(text)
     end
     local bits,mod,budget,confirm,scale,sort,angle,active = header:match(
         "^QSC1:([01]+):(%a+):(%d+):(%d+):(%d+):(%a+):(%d+):(%x+)$")
-    if #bits == #flags-1 then bits=bits.."0" end
+    -- exports of older versions have fewer switches: use the default for the rest
+    assert(#bits >= 12)
+    while #bits < #flags do bits = bits .. (ns.defaults[flags[#bits+1]] and "1" or "0") end
     assert(#bits == #flags and (mod=="alt" or mod=="ctrl" or mod=="shift"))
     assert(sort=="name" or sort=="spent")
     local d = {minProfit=number(minimum,0,99999),modifier=mod,budget=number(budget,0,99999),confirmGold=number(confirm,0,99999),

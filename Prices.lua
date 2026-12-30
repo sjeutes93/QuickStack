@@ -24,14 +24,22 @@ local currentVendor
 local currentItems = {} -- itemID -> price per single item at the open vendor
 local currentIndex = {} -- itemID -> merchant slot of the open vendor
 
+-- Current clients hide unit names and IDs in some situations. Such values cannot be read or compared.
+local function Readable(v)
+    if issecretvalue and issecretvalue(v) then return nil end
+    return v
+end
+
 local function GetVendorInfo()
-    local name = UnitName("npc") or UnitName("target") or "?"
-    local guid = UnitGUID("npc")
+    local name = Readable(UnitName("npc")) or Readable(UnitName("target"))
+    local guid = Readable(UnitGUID("npc"))
+    local unknown = not name and not guid -- prices without a vendor are useless
+    name = name or "?"
     local npcID
     if guid and strsplit then npcID = select(6, strsplit("-", guid)) end
     local zone = (GetZoneText and GetZoneText()) or ""
     local key = (npcID and npcID ~= "") and npcID or (name .. "@" .. zone)
-    return { pos = ns.Location(), key = key, name = name, zone = zone }
+    return { unknown = unknown, pos = ns.Location(), key = key, name = name, zone = zone }
 end
 
 local function RecordPrice(id, vendor, unitPrice, itemName)
@@ -80,18 +88,27 @@ local function ScanMerchant()
     currentVendor = vendor
     wipe(currentItems)
     wipe(currentIndex)
+    local offers = {}
     for i = 1, (GetMerchantNumItems() or 0) do
-        local name, price, bundle, _, hasExtendedCost = GetItemData(i)
+        local name, price, bundle, stock, hasExtendedCost, purchasable = GetItemData(i)
         local link = GetMerchantItemLink(i)
         local id = link and tonumber(link:match("item:(%d+)"))
         if id and name and price and price > 0 and not hasExtendedCost then
             local unit = price / ((bundle and bundle > 0) and bundle or 1)
-            currentItems[id] = unit
-            currentIndex[id] = i
-            local old = ns.DB.prices[id] and ns.DB.prices[id][vendor.key]
-            if not old or old.p ~= unit or old.t ~= vendor.seen or old.pos ~= vendor.pos then
-                RecordPrice(id, vendor, unit, name)
+            local available = purchasable ~= false and stock ~= 0
+            local best = offers[id]
+            -- A vendor can list an item more than once. Prefer what is in stock, then the lowest price.
+            if not best or (available and not best.available)
+                or (available == best.available and unit < best.unit) then
+                offers[id] = { index = i, unit = unit, name = name, available = available }
             end
+        end
+    end
+    for id, offer in pairs(offers) do
+        currentItems[id], currentIndex[id] = offer.unit, offer.index
+        local old = ns.DB.prices[id] and ns.DB.prices[id][vendor.key]
+        if not vendor.unknown and (not old or old.p ~= offer.unit or old.t ~= vendor.seen or old.pos ~= vendor.pos) then
+            RecordPrice(id, vendor, offer.unit, offer.name)
         end
     end
     if ns.ScanDeals then ns.ScanDeals(vendor) end

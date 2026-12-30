@@ -97,6 +97,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
         ns.CheckPurchase()
     elseif event == "MERCHANT_SHOW" then
         ns.CancelPurchase()
+        OnMerchantClosed() -- forget the previous vendor if its close event never came
         ns.BeginVisit()
         ns.atMerchant = true
         HookButtons()
@@ -127,6 +128,10 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
     elseif event == "PLAYER_ENTERING_WORLD" then
         if ns.DB then
             NotifyUpdate()
+            if not ns.reminded and C_Timer and C_Timer.After then
+                ns.reminded = true
+                C_Timer.After(10, ns.RestockReminder)
+            end
             if C_Timer and C_Timer.After then C_Timer.After(8, BroadcastVersion) else BroadcastVersion() end
         end
     elseif event == "GROUP_ROSTER_UPDATE" then
@@ -150,10 +155,11 @@ end)
 SLASH_QUICKSTACK1 = "/qs"
 SLASH_QUICKSTACK2 = "/quickstack"
 SlashCmdList["QUICKSTACK"] = function(msg)
-    if msg and msg:lower() == "ah" then ns.OpenDeals(); return end
-    if msg and (msg:lower() == "cart" or msg:lower() == "warenkorb") then ns.OpenCart(); return end
-    if ns.ShoppingCommand((msg or ""):lower()) then return end
-    msg = (msg or ""):lower():gsub("%s+", "")
+    if not ns.DB then return end
+    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "ah" then ns.OpenDeals(); return end
+    if msg == "cart" or msg == "warenkorb" then ns.OpenCart(); return end
+    if ns.ShoppingCommand(msg) then return end
     if MODIFIERS[msg] then
         ns.DB.modifier = msg
         if ns.RefreshSettings then ns.RefreshSettings() end

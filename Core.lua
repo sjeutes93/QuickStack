@@ -25,6 +25,7 @@ local defaults = {
     budget = 0, compact = false, dark = false, specs = {},
     showMinimap = true,
     showPanel = true,
+    remindRestock = true,
     minProfit = 0,
     highCut = false,
     showTooltip = true,
@@ -69,7 +70,9 @@ function ns.BagCount(id)
     return CountFn and CountFn(id, false, false, false) or 0
 end
 
+-- Last carried bag. The client's own constant includes the reagent bag only where one exists.
 function ns.LastBag()
+    if NUM_TOTAL_EQUIPPED_BAG_SLOTS then return NUM_TOTAL_EQUIPPED_BAG_SLOTS end
     local reagent = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
     return math.max(NUM_BAG_SLOTS or 4, reagent or 0)
 end
@@ -182,7 +185,14 @@ end
 local function LogError(text)
     if not ns.DB then return end
     local list = ns.DB.errors
-    list[#list + 1] = { t = time(), msg = tostring(text):sub(1, 600) }
+    local msg = tostring(text):sub(1, 600)
+    for _, e in ipairs(list) do
+        if e.msg == msg then -- count repeats so one error cannot push out all others
+            e.n, e.t = (e.n or 1) + 1, time()
+            return
+        end
+    end
+    list[#list + 1] = { t = time(), msg = msg }
     while #list > 10 do table.remove(list, 1) end
 end
 

@@ -12,8 +12,15 @@ local function InitStats()
     st.since = st.since or time()
 end
 
+local baseBags, baseMoney -- bags and gold at the last check, see "Sale detection"
+
 local function RecordPurchase(plan)
     if not (ns.DB and plan.id and plan.cost and plan.cost > 0) then return end
+    -- our own purchases must not hide sales made at the same time
+    if baseBags then
+        baseMoney = baseMoney - plan.cost
+        baseBags[plan.id] = (baseBags[plan.id] or 0) + plan.amount
+    end
     local st = ns.DB.stats
     local e = st.bought[plan.id]
     if not e then
@@ -21,7 +28,7 @@ local function RecordPurchase(plan)
         st.bought[plan.id] = e
     end
     e.name = plan.name or e.name
-    e.lastAmount = plan.amount
+    e.lastAmount = plan.ordered or plan.amount -- the whole order, not just this stack
     e.qty = e.qty + plan.amount
     e.spent = e.spent + plan.cost
     e.last = time()
@@ -96,11 +103,14 @@ local function SellPrice(id)
     return (select(11, getInfo(id)))
 end
 
-local baseBags, baseMoney
+local function SetBaseline()
+    baseBags, baseMoney = {}, GetMoney()
+    for id, count in pairs(SnapshotBags()) do baseBags[id] = count end
+end
 
 local function Baseline()
     ns.InvalidateBags()
-    baseBags, baseMoney = SnapshotBags(), GetMoney()
+    SetBaseline()
 end
 
 -- Compares bags and gold with the last baseline. Items that left the bags while the gold rose
@@ -127,15 +137,18 @@ local function Reconcile(force)
             for _, c in ipairs(cands) do RecordSale(c.id, c.n, c.value) end
         end
     end
-    baseBags, baseMoney = now, money
+    if force then baseBags = nil else SetBaseline() end -- force: the vendor window closed
 end
 
 local scheduled = false
-local function ScheduleReconcile()
+local ScheduleReconcile
+ScheduleReconcile = function()
     if scheduled then return end
     scheduled = true
     local function run()
         scheduled = false
+        -- wait while a purchase is on its way: bags and gold may be half updated
+        if C_Timer and ns.PurchasePending() and ns.atMerchant then return ScheduleReconcile() end
         Reconcile(false)
     end
     -- short delay: the gold update can arrive a moment after the bag update

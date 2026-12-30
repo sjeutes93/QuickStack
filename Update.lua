@@ -59,9 +59,10 @@ local function BroadcastVersion()
     if time() - lastBroadcast < 30 then return end
     lastBroadcast = time()
     if IsInGuild and IsInGuild() then SendVersion("GUILD") end
-    if IsInRaid and IsInRaid() then
+    -- group finder groups use INSTANCE_CHAT; RAID and PARTY would raise an error there
+    if IsInRaid and IsInRaid(LE_PARTY_CATEGORY_HOME) then
         SendVersion("RAID")
-    elseif IsInGroup and IsInGroup() then
+    elseif IsInGroup and IsInGroup(LE_PARTY_CATEGORY_HOME) then
         SendVersion("PARTY")
     end
     if IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
@@ -74,6 +75,7 @@ local function OnRemoteVersion(text, channel, sender)
     local v = tostring(text or ""):match("^V:(.+)$")
     local remote, own = ParseVersion(v), ParseVersion(OwnVersion())
     if not (remote and own and ns.DB) then return end
+    if remote[1] > own[1] + 1 then return end -- made-up number, would nag forever
     local c = CompareVersions(remote, own)
     if c > 0 then
         local known = ParseVersion(ns.DB.newestSeen)

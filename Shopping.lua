@@ -90,6 +90,19 @@ local function mark()
     end)
 end
 
+-- True if the options are only quality tiers of one reagent (Retail). Lowest tier comes first.
+local function OnlyTiers(options)
+    local get = C_TradeSkillUI.GetItemReagentQualityByItemInfo
+    if not get then return false end
+    local seen = {}
+    for _, option in ipairs(options) do
+        local tier = option.itemID and get(option.itemID)
+        if not tier or seen[tier] then return false end
+        seen[tier] = true
+    end
+    return seen[1] == true
+end
+
 local function ingredients(recipe, choice)
     local list = {}
     local function add(id, q)
@@ -101,8 +114,14 @@ local function ingredients(recipe, choice)
         for _, slot in ipairs(s.reagentSlotSchematics) do
             if slot.required then
                 local options = slot.reagents
-                if #options > 1 and not choice then return nil, true end
-                add(options[#options == 1 and 1 or choice].itemID, slot.quantityRequired)
+                local pick = #options == 1 and 1 or choice
+                if not pick then
+                    if not OnlyTiers(options) then return nil, true end
+                    pick = 1
+                end
+                local reagent = options[pick]
+                -- currencies cannot be bought from a list of items
+                if reagent.itemID or not reagent.currencyID then add(reagent.itemID, slot.quantityRequired) end
             end
         end
     else

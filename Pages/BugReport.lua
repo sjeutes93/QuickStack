@@ -83,7 +83,7 @@ local function BuildBugPage(page)
         lines[#lines + 1] = ""
         lines[#lines + 1] = "Captured errors: " .. #errors
         for _, e in ipairs(errors) do
-            lines[#lines + 1] = date("%d.%m. %H:%M", e.t) .. "  " .. e.msg
+            lines[#lines + 1] = date("%d.%m. %H:%M", e.t) .. (e.n and ("  (x" .. e.n .. ")") or "") .. "  " .. e.msg
         end
         local log = ns.debugLog
         if #log > 0 then

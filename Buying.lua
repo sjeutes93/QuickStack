@@ -60,7 +60,7 @@ local function Advance()
         or (entry and ((not plan.deal and Need(entry, plan.id) < amount) or (entry.maxPrice and price > entry.maxPrice * plan.bundle)))
         or (plan.listed and entry ~= plan.listed) then return StopQueue() end
     local request = { id = plan.id, name = name, amount = amount, cost = cost,
-        before = ns.BagCount(plan.id), money = GetMoney() }
+        ordered = plan.ordered, before = ns.BagCount(plan.id), money = GetMoney() }
     waiting = request
     spent = spent + cost -- keep uncertain requests reserved until the vendor closes
     local ok = pcall(BuyMerchantItem, plan.index, amount)
@@ -89,13 +89,24 @@ function ns.CheckPurchase(closing)
     if not closing then Advance() end
 end
 
+function ns.PurchasePending() return waiting ~= nil end
+
 local function Start(order)
     if queue then return end
     queue = { batch = order.batch ~= nil, plans = order.batch or { order }, index = 1, summary = order.summary }
+    for _, plan in ipairs(queue.plans) do plan.ordered = plan.amount end
     Advance()
 end
 
 local ValidatePurchase
+
+-- Asks before buying. If the game cannot open the dialog, the order is dropped instead of
+-- blocking every later purchase.
+local function Ask(order, text)
+    ns.CancelPurchase()
+    pending = order
+    if not StaticPopup_Show("QUICKSTACK_CONFIRM", text) then pending = nil end
+end
 
 function ns.CancelPurchase()
     pending, queue, waiting = nil, nil, nil
@@ -128,11 +139,14 @@ local ItemFamily = (C_Item and C_Item.GetItemFamily) or GetItemFamily
 local band = (bit or bit32 or {}).band
 local function NewBagBudget()
     if not ns.DB.checkBags or not FreeSlots then return end
-    local bags = { free = 0, special = {} }
+    local bags = { free = 0, reagent = 0, special = {} }
+    local normal = NUM_BAG_SLOTS or 4
     for i = 0, ns.LastBag() do
         local free, family = FreeSlots(i)
         if free and free > 0 then
-            if not family or family == 0 then
+            if i > normal then
+                bags.reagent = bags.reagent + free -- holds crafting reagents only
+            elseif not family or family == 0 then
                 bags.free = bags.free + free
             else
                 bags.special[family] = (bags.special[family] or 0) + free
@@ -217,7 +231,8 @@ local function Plan(index, moneyLeft, quiet, autoAdd, bags, expectedID, resale)
         stack = math.max(1, stack)
         local room = ns.StackRoom(id, stack)
         local family = ItemFamily and ItemFamily(id) or 0
-        local capacity = room + bags.free * stack
+        local reagent = info and select(17, info(id)) == true
+        local capacity = room + (bags.free + (reagent and bags.reagent or 0)) * stack
         for mask, free in pairs(bags.special) do
             if band and band(mask, family) ~= 0 then capacity = capacity + free * stack end
         end
@@ -236,6 +251,11 @@ local function Plan(index, moneyLeft, quiet, autoAdd, bags, expectedID, resale)
                 bags.special[mask] = free - used
                 slots = slots - used
             end
+        end
+        if reagent then
+            local used = math.min(slots, bags.reagent)
+            bags.reagent = bags.reagent - used
+            slots = slots - used
         end
         bags.free = bags.free - slots
     end
@@ -271,9 +291,7 @@ local function BuyStack(index, deal)
     if not plan then return end
     plan.deal = deal
     if NeedsConfirm(plan.cost) then
-        ns.CancelPurchase()
-        pending = plan
-        StaticPopup_Show("QUICKSTACK_CONFIRM", string.format(L.CONFIRM, plan.amount, plan.name, Coins(plan.cost)))
+        Ask(plan, string.format(L.CONFIRM, plan.amount, plan.name, Coins(plan.cost)))
         return
     end
     Start(plan)
@@ -331,9 +349,7 @@ local function BuyAll(auto)
     local summary = string.format(L.SUMMARY, #plans, Coins(total)) .. skipText
     Debug("buy all", #plans, "items, cost", total)
     if NeedsConfirm(total) then
-        ns.CancelPurchase()
-        pending = { batch = plans, summary = summary }
-        StaticPopup_Show("QUICKSTACK_CONFIRM", string.format(L.CONFIRM_ALL, #plans, Coins(total)))
+        Ask({ batch = plans, summary = summary }, string.format(L.CONFIRM_ALL, #plans, Coins(total)))
         return
     end
     Start({ batch = plans, summary = summary })

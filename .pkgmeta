@@ -11,3 +11,4 @@ ignore:
   - CHANGELOG.md
   - .github
   - .gitignore
+  - tests

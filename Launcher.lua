@@ -7,21 +7,49 @@ local defaults = ns.defaults
 -- Minimap button (draggable along the minimap edge; round and square minimaps)
 ----------------------------------------------------------------------
 local mmButton, broker, badge
-local function SupplyTooltip(tt)
-    ns.Dashboard(tt)
+-- "Top up to" items below their target, sorted by name. Skipped items are left out.
+local function LowItems()
+    local low = {}
     for id, entry in pairs(ns.Items()) do
-        if entry.mode == "target" then
+        if entry.mode == "target" and not entry.skip then
             local need, have = ns.Need(entry, id)
-            if need > 0 then tt:AddDoubleLine(entry.name, have .. "/" .. entry.amount, 1, .8, .3, 1, .5, .2) end
+            if need > 0 then
+                low[#low + 1] = { name = entry.name or ("Item " .. id), have = have or 0, amount = entry.amount }
+            end
         end
     end
+    table.sort(low, function(a, b) return a.name < b.name end)
+    return low
+end
+
+local MAX_TOOLTIP = 12
+local function SupplyTooltip(tt)
+    ns.Dashboard(tt)
+    local low = LowItems()
+    for i = 1, math.min(MAX_TOOLTIP, #low) do
+        tt:AddDoubleLine(low[i].name, low[i].have .. "/" .. low[i].amount, 1, .8, .3, 1, .5, .2)
+    end
+    if #low > MAX_TOOLTIP then tt:AddLine("+" .. (#low - MAX_TOOLTIP), .7, .7, .7) end
+end
+
+-- One chat line per session with the items that are running low
+function ns.RestockReminder()
+    if not (ns.DB and ns.DB.remindRestock) then return end
+    local low = LowItems()
+    if #low == 0 then return end
+    local parts = {}
+    for i = 1, math.min(5, #low) do
+        parts[i] = string.format("%s %d/%d", low[i].name, low[i].have, low[i].amount)
+    end
+    if #low > 5 then parts[#parts + 1] = "+" .. (#low - 5) end
+    ns.Print(string.format(L.RESTOCK_REMINDER, table.concat(parts, ", ")))
 end
 
 function ns.UpdateSupply()
     if not ns.DB then return end
     local low = false
     for id, entry in pairs(ns.Items()) do
-        if entry.mode == "target" and ns.Need(entry, id) > 0 then low = true; break end
+        if entry.mode == "target" and not entry.skip and ns.Need(entry, id) > 0 then low = true; break end
     end
     if badge then badge:SetText(low and "|cffff6600!|r" or "") end
     if broker then broker.icon = low and "Interface\\Icons\\INV_Misc_Bag_10" or "Interface\\Icons\\INV_Misc_Coin_01" end

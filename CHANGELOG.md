@@ -1,3 +1,17 @@
+## 1.15.0
+
+- Support the current Retail patch 12.1.7. The previous version was still marked for 12.0.0.
+- New: restock reminder. Ten seconds after login one chat line lists "top up" items below their target. It stays quiet when nothing is missing. Switch it off in the settings.
+- Recipes on Retail: reagents that only differ in quality use the lowest tier automatically, so the Add reagents button works without an extra command. Add a number to choose another tier. Currency reagents no longer stop the import.
+- Fix wrong prices and made-up price changes when a vendor lists the same item more than once. Buy All uses the cheapest offer in stock.
+- Fix purchases being blocked until you left the vendor when the confirmation window could not open.
+- Fix free slots in the reagent bag being counted for items that do not fit in it.
+- Fix sales missing from the statistics when you bought something at the same moment, and sales being counted after leaving the vendor.
+- Fix suggested amounts: they now use the whole order instead of its last stack.
+- Fix the group message error in raid and group finder groups. Ignore made-up version numbers in the update notice.
+- Bug reports count repeated errors instead of storing them ten times. Settings export includes the minimap position when LibDBIcon is used.
+- The minimap tooltip lists up to 12 missing items in alphabetical order. Skipped items no longer trigger the supply warning.
+
 ## 1.14.1
 
 - Vendor tips now show quantity, purchase cost, auction price per item, fee and estimated net profit per bundle. Select 5% or 15% in /qs ah.
